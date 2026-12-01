@@ -100,5 +100,20 @@ ok('with a Tag Manager ID, a GA4 ID typed in later is still not loaded directly'
 ok('with Tag Manager off and a GA4 ID, v1.11.0 loads Google Analytics directly', /window\.APE_GA4="G-ABCDEF1234"/.test(analyticsTags({ ga4: 'G-ABCDEF1234', gtm: 'off' })))
 ok('with neither, nothing loads', analyticsTags({ ga4: '', gtm: 'off' }) === '' && analyticsTags({ ga4: '', gtm: '' }) === '')
 
+console.log('\n--- 6. v1.20.0: the email signature page ---')
+{
+  const fs = await import('node:fs')
+  const proxySrc = fs.readFileSync('src/proxy.ts', 'utf8')
+  const app = new RegExp(/const APP = \/(.*)\/\n/.exec(proxySrc)![1])
+  ok('the proxy passes /email-signature/ and its logo to Next.js (never a static page with the container)', app.test('/email-signature/') && app.test('/email-signature/ape-signature-logo.png') && app.test('/email-signature'))
+  ok('the signature page lives with the private pages, whose layout cannot add Tag Manager', fs.existsSync('src/app/(site)/email-signature/page.tsx') && !fs.existsSync('src/app/(public)/email-signature'))
+  const page = fs.readFileSync('src/app/(site)/email-signature/page.tsx', 'utf8') + fs.readFileSync('src/app/(site)/email-signature/CopyButton.tsx', 'utf8')
+  ok('the signature page has no Tag Manager, analytics or Pixel, and is noindex', !/gtm|googletagmanager|gtag|dataLayer|fbq|APE_TM|analytics/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')) && /index: false/.test(page))
+  const sig = await import('../src/signature/signature')
+  const d = { practiceName: 'The Anxious Patient Experience™', phone: '(02) 8599 9815', apeEmail: 'ape@example.com', clinicName: 'Clinic', clinicAddress: '1 Street, Suburb NSW 2000' }
+  const html = sig.signatureHtml('lorna', d) + sig.signatureHtml('team', d)
+  ok('the signature itself has no script, no tracking pixel and loads its logo from the live domain only', !/<script|gtm|google-analytics|facebook\.com\/tr|vercel\.app/i.test(html) && /src="https:\/\/theanxiouspatientexperience\.com\.au\/email-signature\/ape-signature-logo\.png"/.test(html))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

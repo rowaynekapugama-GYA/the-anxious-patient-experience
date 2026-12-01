@@ -201,6 +201,23 @@ of places stay in `content/booking.json` (GYA).
 - **Questionnaire top**: full name and date of birth, filled in from the booking, needed to send, sealed with the
   answers; the dashboard flags "Name or DOB differs from the booking".
 
+## Email signature (v1.20.0)
+
+`/email-signature/` shows the APE Gmail signature in two versions (from Lorna, and from the APE team), with a Copy
+signature button and a plain-text version for the Gmail phone app. Lorna's steps are in
+`docs/HOW-TO-ADD-THE-EMAIL-SIGNATURE.md`.
+
+- **Where the content comes from:** the HTML is built by `src/signature/signature.ts`, from Site Settings (address,
+  phone, APE email).
+- **Changing Lorna's line or the privacy line:** both are constants in that file. Lorna's line is word for word from
+  Meet the Team.
+- **The logo:** `public/email-signature/ape-signature-logo.png`, always loaded from
+  `https://theanxiouspatientexperience.com.au`.
+- **Kept out of public view:** the page is noindex, disallowed in robots.txt, not in the sitemap, not linked, and has
+  no Tag Manager, analytics or Pixel (checked by `npm run qa:gtm` and `test:gtm`).
+- **As files:** `npm run signature:files -- <folder>` writes `APE-email-signature-A-Lorna.html` and
+  `APE-email-signature-B-team.html`, for sending to the practice.
+
 ## Treatment plans (v1.18.0)
 
 From Dr Lorna Gladwin's email of 25 Nov 2026. Built the same way as the questionnaire, and **off until four things are

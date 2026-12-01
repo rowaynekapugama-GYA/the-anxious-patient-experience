@@ -8,7 +8,7 @@
  *   anything else        -> the site's own 404 page, with a 404 status
  *
  * /admin, /cms, /api, /_next, /questionnaire (the private patient pages, v1.7.0) and /plan (the patient's treatment
- * plan link, v1.18.0) are left to Next.js and Payload.
+ * plan link, v1.18.0) are left to Next.js and Payload, and so is /email-signature (v1.20.0).
  *
  * v1.15.0, Google Tag Manager: each public page exists twice, the plain page and a copy with the container under
  * /live-pages/. The copy is served only on the live domain and only when the address carries nothing but utm_ tags
@@ -27,7 +27,8 @@ const norm = (p: string) => '/' + p.trim().replace(/^https?:\/\/[^/]+/i, '').rep
 const REDIRECTS = new Map<string, R>((site.redirects as R[]).filter((r) => r.from && r.to).map((r) => [norm(r.from), r]))
 
 // v1.18.0: /plan/ is the patient's private treatment plan link, a Next.js page like the questionnaire
-const APP = /^\/(admin|cms|api|_next|questionnaire|plan)(\/|$)/
+// v1.20.0: /email-signature/ is a Next.js page (and the logo file) for the APE Gmail signature, never indexed
+const APP = /^\/(admin|cms|api|_next|questionnaire|plan|email-signature)(\/|$)/
 const PAY = /^\/book-now\/pay\/?$/
 // v1.10.0: the booking terms page, and Apple Pay's domain check file (served from /api/apple-pay-domain)
 const TERMS = /^\/book-now\/terms\/?$/

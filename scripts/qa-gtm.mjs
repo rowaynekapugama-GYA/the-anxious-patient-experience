@@ -122,9 +122,23 @@ if (!/const APP = \/\^\\\/\([^)]*\bplan\b/.test(proxySrc)) problem('src/proxy.ts
 if (!existsSync(join(ROOT, 'src', 'app', '(site)', 'plan'))) problem('src/app/(site)/plan', 'the treatment plan link must live under src/app/(site)')
 if (existsSync(join(ROOT, 'src', 'app', '(public)', 'plan'))) problem('src/app/(public)/plan', 'the treatment plan link must never be a public page')
 
+// 6c. v1.20.0: the email signature page is a Next.js page under src/app/(site) (no Tag Manager, analytics or Pixel),
+// never indexed and never in the sitemap
+if (!/const APP = \/\^\\\/\([^)]*\bemail-signature\b/.test(proxySrc)) problem('src/proxy.ts', '/email-signature must be passed to Next.js (APP)')
+if (!existsSync(join(ROOT, 'src', 'app', '(site)', 'email-signature'))) problem('src/app/(site)/email-signature', 'the email signature page must live under src/app/(site)')
+if (existsSync(join(ROOT, 'src', 'app', '(public)', 'email-signature'))) problem('src/app/(public)/email-signature', 'the email signature page must never be a public page')
+const robotsTxt = existsSync(join(ROOT, 'public', 'robots.txt')) ? readFileSync(join(ROOT, 'public', 'robots.txt'), 'utf8') : ''
+if (robotsTxt && !/Disallow: \/(email-signature\/)?$/m.test(robotsTxt)) problem('public/robots.txt', '/email-signature/ must be disallowed')
+const sitemapXml = existsSync(join(ROOT, 'public', 'sitemap.xml')) ? readFileSync(join(ROOT, 'public', 'sitemap.xml'), 'utf8') : ''
+if (/email-signature/.test(sitemapXml)) problem('public/sitemap.xml', '/email-signature/ must not be in the sitemap')
+
 // 7. no referrer from the private pages
 if (existsSync(frame) && !/<meta name="referrer" content="no-referrer"/.test(readFileSync(frame, 'utf8'))) problem('src/lib/SiteFrame.tsx', 'the private pages must carry <meta name="referrer" content="no-referrer">')
 const nextConfig = readFileSync(join(ROOT, 'next.config.mjs'), 'utf8')
+for (const src of ['/email-signature', '/email-signature/:path*']) {
+  const line = nextConfig.split('\n').find((l) => l.includes(`source: '${src}'`) && /noindex/.test(l))
+  if (!line) problem('next.config.mjs', `${src} must be sent with X-Robots-Tag: noindex`)
+}
 for (const src of ['/book-now/pay', '/book-now/pay/', '/questionnaire/:path*', '/plan/:path*']) {
   const line = nextConfig.split('\n').find((l) => l.includes(`source: '${src}'`) && /Referrer-Policy/.test(l) && /no-referrer'/.test(l))
   if (!line) problem('next.config.mjs', `${src} must be sent with Referrer-Policy: no-referrer`)

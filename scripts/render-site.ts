@@ -68,7 +68,7 @@ files.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns=
   seo.noindexSite ? '' : indexed.map((p) => `  <url><loc>${origin}${p}</loc></url>\n`).join('')}</urlset>\n`)
 files.set('robots.txt', seo.noindexSite
   ? 'User-Agent: *\nDisallow: /\n'
-  : `User-Agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\nDisallow: /cms/\n\nSitemap: ${origin}/sitemap.xml\n`)
+  : `User-Agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\nDisallow: /cms/\nDisallow: /email-signature/\n\nSitemap: ${origin}/sitemap.xml\n`)
 
 // what the booking script on Book Now reads (times and prices come from /api/availability/)
 const booking = JSON.parse(fs.readFileSync(path.join(root, 'content', 'booking.json'), 'utf8')) as BookingConfig

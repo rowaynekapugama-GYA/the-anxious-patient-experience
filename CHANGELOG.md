@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.20.0 (1 Dec 2026): APE email signature page, Google profile check, plan items confirmed
+
+Update to the existing repo, on top of 1.19.0 (GitHub main `8b77cfd`, tree `6b1cf3dc`). From Lorna's email of
+26 Nov 2026, forwarded with her Google Business Profile screenshots on 1 Dec 2026.
+
+- **Email signature for the APE Gmail account:** `/email-signature/`, with version A (from Lorna) and version B (from
+  the APE team), a Copy signature button and a plain-text version for the Gmail phone app.
+  - Gmail-safe HTML: one table, inline styles, Georgia and Arial, no scripts and no tracking.
+  - The details come from Site Settings. Lorna's line is word for word from Meet the Team.
+  - The logo is `public/email-signature/ape-signature-logo.png`, always loaded from the live domain.
+  - The page is noindex (in the page and in `next.config.mjs`), disallowed in `robots.txt`, not in the sitemap and
+    not linked from the site. It lives under `src/app/(site)`, so it has no Tag Manager, analytics or Pixel.
+  - `qa:gtm` and `test:gtm` now check all of this.
+  - The code is in `src/signature/signature.ts`, and the guide is `docs/HOW-TO-ADD-THE-EMAIL-SIGNATURE.md`.
+  - `npm run signature:files -- <folder>` writes both versions as HTML files.
+- **Plan items:** every request in Lorna's email was checked against the build. No code change was needed.
+- **Google Business Profile:** checked against the site (address, name, phone, website, schema). The profile says
+  11 Cronulla St, and the site says 13 Cronulla Street. Nothing was changed until Lorna confirms.
+
 ## 1.19.0 (27 Nov 2026): Lorna's answers: secure link, practice copies, everyone, practice details, templates
 
 Update to the existing repo, on top of 1.18.1 (GitHub main `b1099d4`, tree `ce89c1ea`). From Dr Lorna Gladwin's reply
