@@ -71,6 +71,15 @@ export const SiteSettings: GlobalConfig = {
       admin: { description: 'The profile\'s own link (Share > Copy link, for example https://maps.app.goo.gl/...). Added to the information search engines read about APE when you publish.' },
     },
     {
+      // v1.22.0: APE's Instagram, used in the email signatures. Not shown on the website (yet).
+      name: 'socials',
+      type: 'group',
+      label: 'Socials',
+      fields: [
+        { name: 'instagram', type: 'text', label: 'Instagram link', admin: { description: 'For example https://www.instagram.com/theanxiouspatientexperience/. Used in the email signatures. Not shown on the website.' } },
+      ],
+    },
+    {
       name: 'questionnaire',
       type: 'group',
       label: 'Welcome pack and questionnaire',

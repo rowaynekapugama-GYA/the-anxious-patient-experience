@@ -110,9 +110,11 @@ console.log('\n--- 6. v1.20.0: the email signature page ---')
   const page = fs.readFileSync('src/app/(site)/email-signature/page.tsx', 'utf8') + fs.readFileSync('src/app/(site)/email-signature/CopyButton.tsx', 'utf8')
   ok('the signature page has no Tag Manager, analytics or Pixel, and is noindex', !/gtm|googletagmanager|gtag|dataLayer|fbq|APE_TM|analytics/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')) && /index: false/.test(page))
   const sig = await import('../src/signature/signature')
-  const d = { practiceName: 'The Anxious Patient Experience™', phone: '(02) 8599 9815', apeEmail: 'ape@example.com', clinicName: 'Clinic', clinicAddress: '1 Street, Suburb NSW 2000' }
-  const html = sig.signatureHtml('lorna', d) + sig.signatureHtml('team', d)
-  ok('the signature itself has no script, no tracking pixel and loads its logo from the live domain only', !/<script|gtm|google-analytics|facebook\.com\/tr|vercel\.app/i.test(html) && /src="https:\/\/theanxiouspatientexperience\.com\.au\/email-signature\/ape-signature-logo\.png"/.test(html))
+  const d = { practiceName: 'The Anxious Patient Experience™', phone: '(02) 8599 9815', clinicName: 'Clinic', clinicAddress: '1 Street, Suburb NSW 2000', instagram: 'https://www.instagram.com/theanxiouspatientexperience/' }
+  // v1.22.0: Lorna's two signatures, two layouts each
+  const html = (['generic', 'lorna'] as const).flatMap((k) => sig.LAYOUTS.map((l) => sig.signatureHtml(k, l, d))).join('')
+  const imgs = [...html.matchAll(/<img [^>]*src="([^"]+)"/g)].map((m) => m[1])
+  ok('the signatures have no script or tracking pixel, and load their images from the live domain only', !/<script|gtm|google-analytics|facebook\.com\/tr|vercel\.app|cdninstagram|fbcdn/i.test(html) && imgs.length === 8 && imgs.every((u) => /^https:\/\/theanxiouspatientexperience\.com\.au\/email-signature\/(ape-signature-logo-200|instagram)\.png$/.test(u)))
 }
 
 console.log('\n--- 7. v1.21.0: the questionnaire request page and the short links ---')

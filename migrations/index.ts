@@ -8,6 +8,7 @@ import * as migration_20261124_010000_v1150_gtm from './20261124_010000_v1150_gt
 import * as migration_20261124_090000_v1160_profile_link from './20261124_090000_v1160_profile_link';
 import * as migration_20261125_090000_v1180_treatment_plans from './20261125_090000_v1180_treatment_plans';
 import * as migration_20261127_090000_v1190_plans_for_all_users from './20261127_090000_v1190_plans_for_all_users';
+import * as migration_20261201_090000_v1220_instagram from './20261201_090000_v1220_instagram';
 
 export const migrations = [
   {
@@ -59,5 +60,10 @@ export const migrations = [
     up: migration_20261127_090000_v1190_plans_for_all_users.up,
     down: migration_20261127_090000_v1190_plans_for_all_users.down,
     name: '20261127_090000_v1190_plans_for_all_users',
+  },
+  {
+    up: migration_20261201_090000_v1220_instagram.up,
+    down: migration_20261201_090000_v1220_instagram.down,
+    name: '20261201_090000_v1220_instagram',
   },
 ];

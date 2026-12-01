@@ -235,6 +235,8 @@ export function settingsFileFromGlobal(raw: Record<string, unknown>): Record<str
   }
   if (s.googleReviewLink) out.googleReviewLink = s.googleReviewLink
   if (s.googleProfileLink) out.googleProfileLink = s.googleProfileLink
+  // v1.22.0: only written when the dashboard holds one, so a blank field keeps the default
+  if (s.socials?.instagram) out.socials = { instagram: String(s.socials.instagram).trim() }
   if (s.questionnaire) {
     const q: Record<string, unknown> = {}
     if (s.questionnaire.sendWhen) q.sendWhen = s.questionnaire.sendWhen

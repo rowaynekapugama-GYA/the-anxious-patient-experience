@@ -37,6 +37,8 @@ export const DEFAULTS = {
   googleReviewLink: '',
   /** v1.16.0: the Google Business Profile's own link (Share > Copy link), added to the structured data as sameAs. */
   googleProfileLink: '',
+  /** v1.22.0: APE's Instagram, from Lorna's email of 1 Dec 2026. Used in the email signatures only, not on the website. */
+  socials: { instagram: 'https://www.instagram.com/theanxiouspatientexperience/' },
   /** v1.7.0 New Patient Information Pack */
   questionnaire: { sendWhen: 'confirmed' as 'confirmed' | 'requested', notifyEmails: [] as string[] },
 }

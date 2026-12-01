@@ -217,22 +217,27 @@ of places stay in `content/booking.json` (GYA).
   `QUESTIONNAIRE_ENCRYPTION_KEY`), so the welcome email's link keeps working.
 - **Tests:** `npm run test:phone` and `npm run test:qlink`, against a test database only.
 
-## Email signature (v1.20.0)
+## Email signatures (v1.20.0, v1.22.0)
 
-`/email-signature/` shows the APE Gmail signature in two versions (from Lorna, and from the APE team), with a Copy
-signature button and a plain-text version for the Gmail phone app. Lorna's steps are in
+`/email-signature/` shows Lorna's two signatures (v1.22.0): the generic APE signature for the shared inbox, and her
+personal one. Each comes in two layouts, Option 1 side by side (recommended) and Option 2 stacked, with a Copy
+signature button and a plain-text version for the Gmail phone app. The steps are in
 `docs/HOW-TO-ADD-THE-EMAIL-SIGNATURE.md`.
 
-- **Where the content comes from:** the HTML is built by `src/signature/signature.ts`, from Site Settings (address,
-  phone, APE email).
-- **Changing Lorna's line or the privacy line:** both are constants in that file. Lorna's line is word for word from
-  Meet the Team.
-- **The logo:** `public/email-signature/ape-signature-logo.png`, always loaded from
+- **Where the content comes from:** `src/signature/signature.ts`.
+  - Lorna's lines are constants there, word for word from her email of 1 Dec 2026.
+  - The address, phone and website come from Site Settings.
+  - Instagram comes from Site Settings > Socials (`socials.instagram`, default in `src/site.config.ts`). It is not
+    shown on the website.
+- **Images:** `public/email-signature/ape-signature-logo-200.png` (100 px at 2x) and
+  `public/email-signature/instagram.png` (the glyph in APE navy, 29 px at 2x). Both always load from
   `https://theanxiouspatientexperience.com.au`.
+  - The v1.20.0 file `ape-signature-logo.png` stays, for signatures already pasted into Gmail.
+- **Switches:** the v1.20.0 privacy line is off (`SHOW_PRIVACY`), and there is no Book Now link.
 - **Kept out of public view:** the page is noindex, disallowed in robots.txt, not in the sitemap, not linked, and has
   no Tag Manager, analytics or Pixel (checked by `npm run qa:gtm` and `test:gtm`).
-- **As files:** `npm run signature:files -- <folder>` writes `APE-email-signature-A-Lorna.html` and
-  `APE-email-signature-B-team.html`, for sending to the practice.
+- **As files:** `npm run signature:files -- <folder>` writes `APE-signature-generic.html` and
+  `APE-signature-Lorna.html`.
 
 ## Treatment plans (v1.18.0)
 

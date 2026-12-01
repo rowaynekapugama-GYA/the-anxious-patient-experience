@@ -980,6 +980,12 @@ export interface SiteSetting {
    * The profile's own link (Share > Copy link, for example https://maps.app.goo.gl/...). Added to the information search engines read about APE when you publish.
    */
   googleProfileLink?: string | null;
+  socials?: {
+    /**
+     * For example https://www.instagram.com/theanxiouspatientexperience/. Used in the email signatures. Not shown on the website.
+     */
+    instagram?: string | null;
+  };
   questionnaire?: {
     sendWhen?: ('confirmed' | 'requested') | null;
     /**
@@ -1115,6 +1121,11 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   gyaNoticeTo?: T;
   googleReviewLink?: T;
   googleProfileLink?: T;
+  socials?:
+    | T
+    | {
+        instagram?: T;
+      };
   questionnaire?:
     | T
     | {

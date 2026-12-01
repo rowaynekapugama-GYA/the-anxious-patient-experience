@@ -34,6 +34,7 @@ export default async function SettingsPage() {
         gtmDefault: isAdmin ? gtmIdOf(DEFAULTS.tracking) : '',
         googleReviewLink: str(g.googleReviewLink),
         googleProfileLink: str(g.googleProfileLink),
+        instagram: str(m.socials?.instagram),
         seo: {
           defaultTitle: str(seo.defaultTitle), defaultDescription: str(seo.defaultDescription),
           defaultOgImage: mediaUrl(seo.defaultOgImage) ?? '',

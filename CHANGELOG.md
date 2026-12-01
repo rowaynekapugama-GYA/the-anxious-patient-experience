@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.22.0 (1 Dec 2026): Lorna's generic and personal email signatures
+
+Update to the existing repo, on top of 1.21.0 (GitHub main `8ec3284`, tree `9b77c7ac`). From Lorna's email of 1 Dec
+2026, "Email Signature".
+
+- **Two signatures replace the v1.20.0 pair:** the generic APE signature (the shared inbox) and Lorna's personal
+  one, in her wording, word for word. There are no typos to fix.
+  - Her title in the signature is her own, "Founder & Dentist | The Anxious Patient Experience™". The website is
+    unchanged.
+- **Two layouts each:** Option 1 side by side (recommended) and Option 2 stacked.
+- **Design:**
+  - the logo at 100 px;
+  - Georgia for the names, Arial for the rest;
+  - the tagline in italic, in the site's soft grey;
+  - qualifications at 12 px under an 18 px name;
+  - a thin taupe line;
+  - clickable phone, website and Instagram links in the text colour.
+- **The Instagram glyph:** `public/email-signature/instagram.png`, in APE navy, at Meta's 29 px minimum, loaded from
+  the live domain.
+- **Dropped from v1.20.0:** the Book Now link, and the privacy line (now a switch, off).
+- **Site Settings:** Socials > Instagram link (migration `20261201_090000_v1220_instagram`, additive). It is used in
+  the signatures only, not on the website.
+- **The `/email-signature/` page** has Outlook and Apple Mail lines added. It stays noindex, no referrer, out of
+  robots and the sitemap, and has no Tag Manager.
+
 ## 1.21.0 (1 Dec 2026): phone bookings with the welcome pack, and a questionnaire link for text reminders
 
 Update to the existing repo, on top of 1.20.0 (GitHub main `cf8b72e`, tree `cf924057`). From Lorna's email of
