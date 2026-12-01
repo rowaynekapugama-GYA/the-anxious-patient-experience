@@ -100,15 +100,15 @@ ok('with a Tag Manager ID, a GA4 ID typed in later is still not loaded directly'
 ok('with Tag Manager off and a GA4 ID, v1.11.0 loads Google Analytics directly', /window\.APE_GA4="G-ABCDEF1234"/.test(analyticsTags({ ga4: 'G-ABCDEF1234', gtm: 'off' })))
 ok('with neither, nothing loads', analyticsTags({ ga4: '', gtm: 'off' }) === '' && analyticsTags({ ga4: '', gtm: '' }) === '')
 
-console.log('\n--- 6. v1.20.0: the email signature page ---')
+console.log('\n--- 6. v1.20.0, v1.23.0: the email signatures (dashboard only) and their images ---')
 {
   const fs = await import('node:fs')
   const proxySrc = fs.readFileSync('src/proxy.ts', 'utf8')
   const app = new RegExp(/const APP = \/(.*)\/\n/.exec(proxySrc)![1])
-  ok('the proxy passes /email-signature/ and its logo to Next.js (never a static page with the container)', app.test('/email-signature/') && app.test('/email-signature/ape-signature-logo.png') && app.test('/email-signature'))
-  ok('the signature page lives with the private pages, whose layout cannot add Tag Manager', fs.existsSync('src/app/(site)/email-signature/page.tsx') && !fs.existsSync('src/app/(public)/email-signature'))
-  const page = fs.readFileSync('src/app/(site)/email-signature/page.tsx', 'utf8') + fs.readFileSync('src/app/(site)/email-signature/CopyButton.tsx', 'utf8')
-  ok('the signature page has no Tag Manager, analytics or Pixel, and is noindex', !/gtm|googletagmanager|gtag|dataLayer|fbq|APE_TM|analytics/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')) && /index: false/.test(page))
+  ok('the proxy passes the signature images to Next.js (never a static page with the container)', app.test('/email-signature/ape-signature-logo-200.png') && app.test('/email-signature/instagram.png'))
+  ok('v1.23.0: the signatures are not a page on the website, only in the dashboard (signed in)', !fs.existsSync('src/app/(site)/email-signature') && !fs.existsSync('src/app/(public)/email-signature') && fs.existsSync('src/app/(dashboard)/admin/(app)/email-signatures/page.tsx') && /requireUser\(\)/.test(fs.readFileSync('src/app/(dashboard)/admin/(app)/email-signatures/page.tsx', 'utf8')))
+  const page = fs.readFileSync('src/app/(dashboard)/admin/(app)/email-signatures/page.tsx', 'utf8') + fs.readFileSync('src/dashboard/editors/SignatureCopy.tsx', 'utf8')
+  ok('the signatures screen has no Tag Manager, analytics or Pixel', !/gtm|googletagmanager|gtag|dataLayer|fbq|APE_TM|analytics/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')))
   const sig = await import('../src/signature/signature')
   const d = { practiceName: 'The Anxious Patient Experience™', phone: '(02) 8599 9815', clinicName: 'Clinic', clinicAddress: '1 Street, Suburb NSW 2000', instagram: 'https://www.instagram.com/theanxiouspatientexperience/' }
   // v1.22.0: Lorna's two signatures, two layouts each

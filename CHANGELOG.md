@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.23.0 (1 Dec 2026): email signatures off the website, into the dashboard and a signature pack
+
+Update to the existing repo, on top of 1.22.0 (GitHub main `001279c`, tree `4cd4960c`). GYA asked for the email
+signatures not to be live on the website.
+
+- **Removed:** the public `/email-signature/` page. It now answers "not found".
+- **Kept:** the logo and the Instagram icon in `public/email-signature/`. Every email that uses a signature loads them
+  from there.
+- **New:** a dashboard screen, **Email signatures** (`/admin/email-signatures`), for signed-in users only.
+  - It has the same two signatures in two layouts, Copy signature buttons, the phone versions, and steps for Gmail,
+    Outlook and Apple Mail.
+  - Its details come from Site Settings as saved, so a change shows straight away.
+- **The signature pack** (`npm run signature:files`): one HTML file per signature and layout, each with a Copy
+  signature button that works when the file is opened in a browser, plus the plain-text phone versions.
+  `docs/HOW-TO-ADD-THE-EMAIL-SIGNATURE.md` covers Gmail, Outlook (web, Hotmail, Windows, Mac, the app) and Apple
+  Mail (Mac, iPhone).
+- **Checks:** `qa:gtm` and `test:gtm` now check there is no signature page on the website and that the dashboard
+  screen needs a login.
+
 ## 1.22.0 (1 Dec 2026): Lorna's generic and personal email signatures
 
 Update to the existing repo, on top of 1.21.0 (GitHub main `8ec3284`, tree `9b77c7ac`). From Lorna's email of 1 Dec

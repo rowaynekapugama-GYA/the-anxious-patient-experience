@@ -122,11 +122,11 @@ if (!/const APP = \/\^\\\/\([^)]*\bplan\b/.test(proxySrc)) problem('src/proxy.ts
 if (!existsSync(join(ROOT, 'src', 'app', '(site)', 'plan'))) problem('src/app/(site)/plan', 'the treatment plan link must live under src/app/(site)')
 if (existsSync(join(ROOT, 'src', 'app', '(public)', 'plan'))) problem('src/app/(public)/plan', 'the treatment plan link must never be a public page')
 
-// 6c. v1.20.0: the email signature page is a Next.js page under src/app/(site) (no Tag Manager, analytics or Pixel),
-// never indexed and never in the sitemap
-if (!/const APP = \/\^\\\/\([^)]*\bemail-signature\b/.test(proxySrc)) problem('src/proxy.ts', '/email-signature must be passed to Next.js (APP)')
-if (!existsSync(join(ROOT, 'src', 'app', '(site)', 'email-signature'))) problem('src/app/(site)/email-signature', 'the email signature page must live under src/app/(site)')
-if (existsSync(join(ROOT, 'src', 'app', '(public)', 'email-signature'))) problem('src/app/(public)/email-signature', 'the email signature page must never be a public page')
+// 6c. v1.20.0, v1.23.0: the email signatures are in the dashboard only (/admin/email-signatures). /email-signature/
+// holds only the two images the signatures load (passed to Next.js as files), never a page; never in the sitemap
+if (!/const APP = \/\^\\\/\([^)]*\bemail-signature\b/.test(proxySrc)) problem('src/proxy.ts', '/email-signature must be passed to Next.js (APP), so its images never get the Tag Manager copy')
+if (existsSync(join(ROOT, 'src', 'app', '(site)', 'email-signature')) || existsSync(join(ROOT, 'src', 'app', '(public)', 'email-signature'))) problem('src/app/.../email-signature', 'v1.23.0: the email signatures must not be a page on the website (they are in the dashboard)')
+if (!existsSync(join(ROOT, 'src', 'app', '(dashboard)', 'admin', '(app)', 'email-signatures', 'page.tsx'))) problem('src/app/(dashboard)/admin/(app)/email-signatures', 'the email signatures screen must be in the dashboard')
 const robotsTxt = existsSync(join(ROOT, 'public', 'robots.txt')) ? readFileSync(join(ROOT, 'public', 'robots.txt'), 'utf8') : ''
 if (robotsTxt && !/Disallow: \/(email-signature\/)?$/m.test(robotsTxt)) problem('public/robots.txt', '/email-signature/ must be disallowed')
 const sitemapXml = existsSync(join(ROOT, 'public', 'sitemap.xml')) ? readFileSync(join(ROOT, 'public', 'sitemap.xml'), 'utf8') : ''

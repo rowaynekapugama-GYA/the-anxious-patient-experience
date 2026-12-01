@@ -217,9 +217,13 @@ of places stay in `content/booking.json` (GYA).
   `QUESTIONNAIRE_ENCRYPTION_KEY`), so the welcome email's link keeps working.
 - **Tests:** `npm run test:phone` and `npm run test:qlink`, against a test database only.
 
-## Email signatures (v1.20.0, v1.22.0)
+## Email signatures (v1.20.0, v1.22.0, v1.23.0)
 
-`/email-signature/` shows Lorna's two signatures (v1.22.0): the generic APE signature for the shared inbox, and her
+v1.23.0: the signatures are **not on the website**. They are in the dashboard (**Email signatures**, signed in only,
+`src/app/(dashboard)/admin/(app)/email-signatures`) and in a signature pack GYA sends as a zip
+(`npm run signature:files -- <folder>`). `/email-signature/` now holds only the two images the signatures load.
+
+The dashboard screen shows Lorna's two signatures (v1.22.0): the generic APE signature for the shared inbox, and her
 personal one. Each comes in two layouts, Option 1 side by side (recommended) and Option 2 stacked, with a Copy
 signature button and a plain-text version for the Gmail phone app. The steps are in
 `docs/HOW-TO-ADD-THE-EMAIL-SIGNATURE.md`.
@@ -234,10 +238,10 @@ signature button and a plain-text version for the Gmail phone app. The steps are
   `https://theanxiouspatientexperience.com.au`.
   - The v1.20.0 file `ape-signature-logo.png` stays, for signatures already pasted into Gmail.
 - **Switches:** the v1.20.0 privacy line is off (`SHOW_PRIVACY`), and there is no Book Now link.
-- **Kept out of public view:** the page is noindex, disallowed in robots.txt, not in the sitemap, not linked, and has
-  no Tag Manager, analytics or Pixel (checked by `npm run qa:gtm` and `test:gtm`).
-- **As files:** `npm run signature:files -- <folder>` writes `APE-signature-generic.html` and
-  `APE-signature-Lorna.html`.
+- **Kept out of public view:** there is no signature page on the website (v1.23.0). The image folder is noindex and
+  disallowed in robots.txt (checked by `npm run qa:gtm` and `test:gtm`).
+- **As files (the signature pack):** `npm run signature:files -- <folder>` writes one HTML file per signature and layout
+  (each with its own Copy signature button) and a plain-text phone version of each.
 
 ## Treatment plans (v1.18.0)
 

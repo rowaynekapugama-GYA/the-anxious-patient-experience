@@ -27,7 +27,8 @@ const norm = (p: string) => '/' + p.trim().replace(/^https?:\/\/[^/]+/i, '').rep
 const REDIRECTS = new Map<string, R>((site.redirects as R[]).filter((r) => r.from && r.to).map((r) => [norm(r.from), r]))
 
 // v1.18.0: /plan/ is the patient's private treatment plan link, a Next.js page like the questionnaire
-// v1.20.0: /email-signature/ is a Next.js page (and the logo file) for the APE Gmail signature, never indexed
+// v1.20.0: /email-signature/ holds the email signature images (v1.23.0: only the images; the signatures themselves are
+// in the dashboard), never indexed
 // v1.21.0: /q/ is the short private questionnaire link (a redirect to the full one), and /questionnaire/ on its own is
 // the page where a patient asks for their link by email
 const APP = /^\/(admin|cms|api|_next|questionnaire|plan|email-signature|q)(\/|$)/
