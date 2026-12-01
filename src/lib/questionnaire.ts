@@ -132,6 +132,12 @@ export const QUESTIONNAIRE_LINES = {
   received: 'Thank you, we have already received your questionnaire.',
 }
 
+/**
+ * v1.21.0: a phone booking never saw the online terms, so its welcome email links to them and to the privacy policy.
+ * NEW COPY for Lorna to approve.
+ */
+export const PHONE_TERMS_LINE = 'You can read our booking terms, including the deposit and cancellation policy, at {terms}. Our privacy policy is at {privacy}.'
+
 /** From Lorna's Patient Guide, Finding Us (the address and phone come from Site Settings). */
 export const DIRECTIONS = {
   train: 'By train: Cronulla station is about a ten-minute walk from the clinic. Follow the main road towards the beach and we\'re on the left, just past the library.',
@@ -256,6 +262,8 @@ export function toHtml(text: string): string {
 export function welcomeEmail(o: {
   words: Pick<Words, 'subject' | 'body'>; name: string; slotStart: Date; link: string | null; received?: boolean; where: Place
   missing?: PackFile[]; test?: boolean; under18?: boolean
+  /** v1.21.0: a booking the team added by phone (adds the terms and privacy links) */
+  phone?: boolean
   /** v1.14.0: the wording from Patient emails (otherwise the Welcome pack wording, converted) */
   template?: tpl.Template; ref?: string
 }): { subject: string; text: string; html: string } {
@@ -291,7 +299,7 @@ export function welcomeEmail(o: {
     panel: [['Appointment', `${fmtDateTime(o.slotStart, TZ, true)} (Sydney time)`], ['Length', '70 minutes'], ['Location', location], ...(o.ref ? [['Reference', o.ref]] as [string, string][] : [])],
     system: [...(o.under18 ? [note(UNDER_18_LINE)] : []), ...questionnaire],
     markers: { where_to_go: box('Where to go', whereText) },
-    tail: missing,
+    tail: [...(o.phone ? [paragraphs(PHONE_TERMS_LINE.replace('{terms}', `${origin}/book-now/terms/`).replace('{privacy}', `${origin}/privacy-policy/`))] : []), ...missing],
     footer: { clinicLine: location, email: o.where.apeEmail, phone: o.where.phone },
   })
   return { subject: m.subject, text: m.text, html: m.html }
@@ -342,7 +350,8 @@ export async function sendWelcome(payload: Payload, b: BookingRow, opts: { by?: 
   else if (opts.test ? opts.test.withLink : sw.online) ({ link, received } = await issueLink(payload, b, opts.test ? { email: opts.test.email } : undefined))
   const { attachments, missing } = await packAttachments(payload)
   const template = await tpl.loadTemplate('welcome', legacyWelcome(words))
-  const m = welcomeEmail({ words, template, ref: b.ref, name: b.name, slotStart: new Date(b.slot_start), link, received, where, missing, test: !!opts.test, under18: !opts.test && under18(loadConfig(), b) })
+  const phone = !opts.test && await bookedByPhone(b.ref)
+  const m = welcomeEmail({ words, template, ref: b.ref, name: b.name, slotStart: new Date(b.slot_start), link, received, where, missing, test: !!opts.test, under18: !opts.test && under18(loadConfig(), b), phone })
   const r = await deliver('welcome', { to: [opts.test ? opts.test.email : b.email], reply_to: where.apeEmail, subject: m.subject, text: m.text, html: m.html, ...(attachments.length ? { attachments } : {}) }, { ref: b.ref, test: !!opts.test })
   if (!opts.test) await bookingWelcome(b.ref, r.ok ? 'sent' : 'failed', opts.by || 'automatic')
   if (!r.ok && !opts.test) {
@@ -350,6 +359,14 @@ export async function sendWelcome(payload: Payload, b: BookingRow, opts: { by?: 
     await alertGya('welcome pack email to the patient', b.ref).catch(() => {})
   }
   return { sent: r.ok, reason: r.ok ? undefined : r.error, link: !!link, result: r }
+}
+
+/** v1.21.0: was this booking added by the team (a phone booking)? */
+async function bookedByPhone(ref: string): Promise<boolean> {
+  const d = db()
+  if (!d) return false
+  const r = await d.query(`SELECT source FROM ape_bookings WHERE ref = $1`, [ref]).catch(() => [])
+  return r[0]?.source === 'phone'
 }
 
 async function alreadyWelcomed(ref: string): Promise<boolean> {
@@ -401,12 +418,19 @@ export async function lookupToken(payload: Payload, token: string): Promise<{ st
   if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return { state: 'invalid' }
   await purgeTests(payload)
   const r = await payload.find({ collection: 'questionnaires', where: { tokenHash: { equals: hashToken(token) } }, limit: 1, overrideAccess: true, depth: 0 })
-  const row = r.docs[0] as Record<string, any> | undefined
+  let row = r.docs[0] as Record<string, any> | undefined
+  let expiresAt = row?.expiresAt
+  if (!row) {
+    // v1.21.0: an extra link for the same questionnaire (copied in Bookings, or requested on /questionnaire/)
+    const { extraLinkRow } = await import('./qlinks')
+    const extra = await extraLinkRow(payload, token)
+    if (extra) { row = extra.row; expiresAt = extra.expiresAt }
+  }
   if (!row) return { state: 'invalid' }
   const test = !!row.test
   if (!test && !(await packSwitches(payload)).online) return { state: 'off', test }
   if (row.status === 'submitted') return { state: 'submitted', row, test }
-  if (new Date(row.expiresAt).getTime() < Date.now()) return { state: 'expired', row, test }
+  if (new Date(expiresAt).getTime() < Date.now() || new Date(row.expiresAt).getTime() < Date.now()) return { state: 'expired', row, test }
   return { state: 'ok', row, test }
 }
 

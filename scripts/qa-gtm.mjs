@@ -132,6 +132,17 @@ if (robotsTxt && !/Disallow: \/(email-signature\/)?$/m.test(robotsTxt)) problem(
 const sitemapXml = existsSync(join(ROOT, 'public', 'sitemap.xml')) ? readFileSync(join(ROOT, 'public', 'sitemap.xml'), 'utf8') : ''
 if (/email-signature/.test(sitemapXml)) problem('public/sitemap.xml', '/email-signature/ must not be in the sitemap')
 
+// 6d. v1.21.0: the questionnaire request page (/questionnaire/) and the short links (/q/CODE) are private Next.js
+// pages: under src/app/(site), disallowed in robots.txt (with /plan/), never in the sitemap
+if (!/const APP = \/\^\\\/\([^)]*\|q\)/.test(proxySrc)) problem('src/proxy.ts', '/q must be passed to Next.js (APP)')
+if (!existsSync(join(ROOT, 'src', 'app', '(site)', 'questionnaire', 'page.tsx'))) problem('src/app/(site)/questionnaire/page.tsx', 'the questionnaire request page must live under src/app/(site)')
+if (!existsSync(join(ROOT, 'src', 'app', '(site)', 'q'))) problem('src/app/(site)/q', 'the short questionnaire link must live under src/app/(site)')
+if (existsSync(join(ROOT, 'src', 'app', '(public)', 'questionnaire')) || existsSync(join(ROOT, 'src', 'app', '(public)', 'q'))) problem('src/app/(public)', 'questionnaire pages must never be public pages')
+for (const path of ['/questionnaire/', '/q/', '/plan/']) {
+  if (robotsTxt && !robotsTxt.split('\n').includes(`Disallow: ${path}`) && !/^Disallow: \/$/m.test(robotsTxt)) problem('public/robots.txt', `${path} must be disallowed`)
+}
+if (/\/questionnaire|\/q\/|\/plan\//.test(sitemapXml)) problem('public/sitemap.xml', 'questionnaire, short link and plan pages must not be in the sitemap')
+
 // 7. no referrer from the private pages
 if (existsSync(frame) && !/<meta name="referrer" content="no-referrer"/.test(readFileSync(frame, 'utf8'))) problem('src/lib/SiteFrame.tsx', 'the private pages must carry <meta name="referrer" content="no-referrer">')
 const nextConfig = readFileSync(join(ROOT, 'next.config.mjs'), 'utf8')
@@ -139,7 +150,7 @@ for (const src of ['/email-signature', '/email-signature/:path*']) {
   const line = nextConfig.split('\n').find((l) => l.includes(`source: '${src}'`) && /noindex/.test(l))
   if (!line) problem('next.config.mjs', `${src} must be sent with X-Robots-Tag: noindex`)
 }
-for (const src of ['/book-now/pay', '/book-now/pay/', '/questionnaire/:path*', '/plan/:path*']) {
+for (const src of ['/book-now/pay', '/book-now/pay/', '/questionnaire/:path*', '/plan/:path*', '/q/:path*']) {
   const line = nextConfig.split('\n').find((l) => l.includes(`source: '${src}'`) && /Referrer-Policy/.test(l) && /no-referrer'/.test(l))
   if (!line) problem('next.config.mjs', `${src} must be sent with Referrer-Policy: no-referrer`)
 }

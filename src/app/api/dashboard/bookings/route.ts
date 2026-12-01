@@ -14,6 +14,12 @@
  *   POST {action:'note-edit', id, body}                  the author only
  *   POST {action:'note-delete', id}                      the author, or an administrator
  *   POST {action:'onboarding', ref, done}                tick or undo the Onboarding call (adds a line to the notes)
+ *   POST {action:'add', firstName, lastName, email, phone, dob, guardianName?, day, time, otherTime?, special?,
+ *         deposit: practice | none | unpaid, depositNote?, notes?, sendWelcome?}
+ *                                                        v1.21.0: Add a booking (a phone booking), confirmed at once,
+ *                                                        in the same locked step as Book Now (src/booking/phone.ts)
+ *   POST {action:'q-link', ref}                          v1.21.0: Copy questionnaire link (a short /q/ link, people
+ *                                                        with "Can view patient questionnaires" only)
  */
 import { routeUser } from '@/dashboard/lib/routeAuth'
 import * as core from '@/booking/core'
@@ -26,6 +32,9 @@ import { ageOn, sydneyToday } from '@/booking/patient'
 import { termsView } from '@/booking/terms'
 import { sourceLabel } from '@/booking/source'
 import * as notes from '@/booking/notes'
+import { addPhoneBooking, isPhone, TERMS_NOT_ONLINE, type PhoneInput } from '@/booking/phone'
+import { sendWelcome } from '@/lib/questionnaire'
+import { copyLink } from '@/lib/qlinks'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -49,7 +58,10 @@ function bookingRow(r: Record<string, any>, tz: string) {
     guardianName: String(r.guardian_name || ''),
     // v1.11.0: where the visit came from
     source: { label: sourceLabel(r.source), source: String(r.source || ''), medium: String(r.source_medium || ''), campaign: String(r.source_campaign || '') },
-    price: Number(r.price), special: !!r.special, status: r.status as string, depositPaid: !!r.deposit_paid,
+    // v1.21.0: "No deposit for this booking" (a phone booking) counts as settled, so it is not chased
+    price: Number(r.price), special: !!r.special, status: r.status as string, depositPaid: !!r.deposit_paid || r.deposit_status === 'waived',
+    // v1.21.0: added by the team (a phone booking): who added it, and its terms line
+    phoneBooking: isPhone(r), addedBy: String(r.added_by || ''), termsLine: isPhone(r) ? TERMS_NOT_ONLINE : '',
     // v1.12.0: pay to book. Held while the patient pays (until this time), or released because it was not paid in time
     heldUntil: r.status === 'requested' && r.hold_until && r.deposit_status === 'unpaid' ? new Date(r.hold_until).toISOString() : null,
     cancelReason: String(r.cancel_reason || ''),
@@ -65,7 +77,7 @@ function bookingRow(r: Record<string, any>, tz: string) {
   }
 }
 
-async function data(now: number, payload: Payload, who: notes.Who) {
+async function data(now: number, payload: Payload, who: notes.Who, user: Record<string, any>) {
   const { cfg, state } = await core.readState()
   const tz = cfg.booking.timeZone
   const o = cfg.openingSpecial
@@ -94,7 +106,8 @@ async function data(now: number, payload: Payload, who: notes.Who) {
       blocked: whole ? { note: whole.note } : null,
       slots: cfg.booking.startTimes.map((time) => {
         const start = core.slotStart(cfg, day, time)
-        const booking = live.find((b) => b.start === start.toISOString())
+        // v1.21.0: or a phone booking at another time that overlaps this time
+        const booking = live.find((b) => b.start === start.toISOString()) || live.find((b) => core.overlaps(start.getTime(), [new Date(b.start).getTime()]))
         const block = state.blocks.find((b) => b.day === day && b.time === time)
         let status = 'open'
         if (booking) status = 'booked'
@@ -122,7 +135,7 @@ async function data(now: number, payload: Payload, who: notes.Who) {
       custom: !!state.schedule,
     },
     bookings,
-    questionnaire: await (async () => { const sw = await packSwitches(payload); return { welcome: sw.welcome, online: sw.online, byRef: sw.online ? await statusByRef(payload) : {} } })(),
+    questionnaire: await (async () => { const sw = await packSwitches(payload); return { welcome: sw.welcome, online: sw.online, byRef: sw.online ? await statusByRef(payload) : {}, canCopy: !!user.canViewQuestionnaires } })(),
     blocks: state.blocks.filter((b) => b.day >= today),
     special: {
       enabled: !!o.enabled, price: o.price, regular: cfg.pricing.appointment, from: o.from, to: o.to, max: o.maxBookings, used: state.specialUsed, showing: pub.special.active,
@@ -138,7 +151,7 @@ export async function GET(req: Request) {
   const { user, payload } = await routeUser(req)
   if (!user) return core.send(401, { ok: false, error: 'signed_out' })
   try {
-    return core.send(200, await data(Date.now(), payload, notes.whoOf(user)))
+    return core.send(200, await data(Date.now(), payload, notes.whoOf(user), user))
   } catch (err) {
     console.error('bookings: error', (err as Error).message)
     return core.send(500, { ok: false, error: 'server_error' })
@@ -169,8 +182,38 @@ export async function POST(req: Request) {
       return core.send(200, { ok: true, id: res.id })
     }
 
+    // v1.21.0: Add a booking (a patient booked by phone): saved, confirmed, then the team email and the welcome pack
+    if (action === 'add') {
+      const r = await addPhoneBooking(d, cfg, body as PhoneInput, { email: String(user.email), name: String(user.name || '') })
+      if (!r.ok) return core.send(r.status, { ok: false, error: r.error, fields: r.fields })
+      // the team email, marked "added by the team" (a failure is tried again like any booking email)
+      await emails.sendBookingEmails(d, cfg, r.ref, ['team'], 'first').catch((err) => console.error('bookings: add, team email failed', r.ref, (err as Error).message))
+      let welcome: { sent: boolean; reason?: string } | undefined
+      if (body.sendWelcome === true) {
+        const row = (await d.query(`SELECT ref, name, email, slot_start, dob FROM ape_bookings WHERE ref = $1`, [r.ref]))[0]
+        welcome = await sendWelcome(payload, { ref: row.ref, name: row.name, email: row.email, slot_start: row.slot_start, dob: row.dob }, { manual: true, by: String(user.email) })
+          .then((w) => ({ sent: w.sent, reason: w.reason }))
+          .catch((err) => ({ sent: false, reason: (err as Error).message }))
+      }
+      return core.send(200, { ok: true, ref: r.ref, price: r.price, special: r.special, offGrid: r.offGrid, overlapsWebsite: r.overlapsWebsite, welcome })
+    }
+
+    // v1.21.0: Copy questionnaire link. A new short link each time; who and when is recorded, never the link
+    if (action === 'q-link') {
+      const r = await copyLink(payload, core.clean(body.ref, 20), { id: user.id, email: String(user.email), name: String(user.name || ''), canViewQuestionnaires: !!user.canViewQuestionnaires })
+      if (!r.ok) return core.send(r.reason === 'no_permission' ? 403 : 409, { ok: false, error: `q_${r.reason}` })
+      return core.send(200, { ok: true, url: r.url, expiresAt: r.expiresAt })
+    }
+
     if (action === 'booking') {
       const ref = core.clean(body.ref, 20)
+      // v1.21.0: restoring a cancelled booking must not overlap one made since (a phone booking at another time)
+      if (body.status !== undefined && body.status !== 'cancelled') {
+        const clash = await d.query(`SELECT 1 FROM ape_bookings me JOIN ape_bookings x ON x.ref <> me.ref AND x.status <> 'cancelled'
+            AND x.slot_start > me.slot_start - ($2 || ' minutes')::interval AND x.slot_start < me.slot_start + ($2 || ' minutes')::interval
+          WHERE me.ref = $1 AND me.status = 'cancelled' LIMIT 1`, [ref, String(core.APPOINTMENT_MINUTES)])
+        if (clash.length) return core.send(409, { ok: false, error: 'taken' })
+      }
       const sets: string[] = []
       const params: unknown[] = [ref]
       if (body.status !== undefined) {

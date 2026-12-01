@@ -36,6 +36,8 @@ export type BookingRow = {
   guardian_name?: string | null
   terms_version?: string; terms_consent_at?: string | Date | null; terms_read_at?: string | Date | null
   source?: string
+  /** v1.21.0: who added a phone booking in the dashboard */
+  added_by?: string; deposit_note?: string
 }
 
 /** "YYYY-MM-DD" from a date column (pg gives a Date at local midnight) or a string. */
@@ -67,6 +69,7 @@ function facts(cfg: core.Cfg, b: BookingRow) {
 }
 
 export function teamEmail(cfg: core.Cfg, b: BookingRow, live: Pick<Live, 'team' | 'bcc'>, o: { test?: boolean } = {}): core.Email {
+  if (String(b.source || '') === 'phone') return phoneTeamEmail(cfg, b, live, o)
   const f = facts(cfg, b)
   const paypal = paypalConfigured()
   const depositAmt = cfg.pricing.deposit
@@ -125,6 +128,69 @@ export function teamEmail(cfg: core.Cfg, b: BookingRow, live: Pick<Live, 'team' 
         subhead('Patient'), box(person),
         subhead('Next steps'),
         steps(['Block this time in Core Practice.', 'Reply to the patient to confirm and send the new patient information pack.', 'Mark it confirmed under Bookings in the website dashboard.']),
+        button(o.test ? 'Open Bookings' : 'Open this booking', o.test ? `${emailOrigin()}/admin/bookings` : bookingLink(b.ref)),
+        small('Replying to this email replies to the patient.'),
+        subhead('Records'), box(record),
+      ],
+    }).html,
+  }
+}
+
+/**
+ * v1.21.0: the team email for a booking added in the dashboard (a phone booking). The same details, marked "added by
+ * the team", already confirmed, with who added it. Nothing to block or confirm: the team has done that.
+ */
+function phoneTeamEmail(cfg: core.Cfg, b: BookingRow, live: Pick<Live, 'team' | 'bcc'>, o: { test?: boolean } = {}): core.Email {
+  const f = facts(cfg, b)
+  const dob = dobIso(b.dob)
+  const ds = String(b.deposit_status || 'unpaid')
+  const depositLine = ds === 'manual' ? `${core.money(Number(b.deposit_amount) || cfg.pricing.deposit)}: taken in practice`
+    : ds === 'waived' ? 'No deposit for this booking' : `${core.money(cfg.pricing.deposit)}: not paid yet`
+  const noteText = String(b.deposit_note || '').trim()
+  const addedBy = String(b.added_by || '').replace(/\s*<[^>]*>\s*$/, '').trim() || String(b.added_by || '').replace(/[<>]/g, '')
+  const appt: [string, string][] = [
+    ['Reference', b.ref],
+    ['Appointment', f.when],
+    ['Booked', `${TM}: New Patient Appointment (70 minutes)`],
+    ['Fee', f.fee],
+    // the note says what was chosen and by whom ("Taken in practice: EFTPOS (marked by ...)"), so it is shown as it is
+    ['Deposit', ds === 'manual' || ds === 'waived' ? (noteText || depositLine) : `${depositLine}${noteText ? ` (${noteText})` : ''}`],
+    ['Location', f.clinicLine],
+  ]
+  const person: [string, string][] = [
+    ['First name', b.first_name || b.name], ['Last name', b.last_name || ''],
+    ['Date of birth', dob ? `${fmtDob(dob)} (age ${ageOn(dob, sydneyToday())})` : 'Not given'],
+    ['Age at appointment', dob ? String(ageRule(dob, new Date(b.slot_start)).age) : 'Not given'],
+    ...(b.guardian_name ? [['Parent or guardian', b.guardian_name]] as [string, string][] : []),
+    ['Email', b.email],
+    ['Phone', b.phone || 'Not provided'],
+    ['Note', b.notes || 'None'],
+  ]
+  const record: [string, string][] = [
+    ['Added by', addedBy || 'the team'],
+    ['Terms', 'Not accepted online (booked by phone)'],
+    ['Where they came from', 'Added by the team (phone)'],
+    ['Added', f.submitted],
+  ]
+  const rows = [...appt, ...person, ...record]
+  const intro = `${o.test ? 'TEST EMAIL with sample details, no booking was made. ' : ''}Booking added by the team (phone) for ${TM}. It is confirmed, and the time is blocked on the website.`
+  const heading = `${o.test ? '[TEST] ' : ''}Booking added by the team ${b.ref}`
+  return {
+    to: live.team.list,
+    ...(live.bcc.length && !o.test ? { bcc: live.bcc } : {}),
+    reply_to: b.email,
+    subject: `${o.test ? '[TEST] ' : ''}Booking added by the team ${b.ref}, ${f.short}${b.special ? ' [opening special]' : ''}`,
+    text: `${intro}\n\n` + rows.map(([k, v]) => `${k}: ${v}`).join('\n') + '\n\nReplying to this email replies to the patient.',
+    html: shell({
+      origin: emailOrigin(), variant: 'team', subject: heading, footer: TEAM_FOOTER,
+      preheader: `${nameOf(b)}, ${f.short}. Added by the team, confirmed.`,
+      eyebrow: `${o.test ? 'Test: ' : ''}Booking added by the team ${b.ref}`,
+      heading: `${nameOf(b)}, ${f.short}`,
+      sections: [
+        ...(o.test ? [status('test', 'TEST EMAIL with sample details', 'No booking was made.')] : []),
+        status('ok', 'Added by the team (phone), confirmed', 'The time is blocked on the website.'),
+        subhead('Appointment'), box(appt),
+        subhead('Patient'), box(person),
         button(o.test ? 'Open Bookings' : 'Open this booking', o.test ? `${emailOrigin()}/admin/bookings` : bookingLink(b.ref)),
         small('Replying to this email replies to the patient.'),
         subhead('Records'), box(record),
@@ -268,7 +334,7 @@ async function bookingRow(d: core.Db, ref: string): Promise<BookingRow | null> {
 
 /** A fresh pay link for the patient copy, while the deposit is still unpaid and PayPal is set up. */
 async function payLinkFor(d: core.Db, b: BookingRow): Promise<string> {
-  if (!paypalConfigured() || deposit.isPaid(String(b.deposit_status || 'unpaid')) || b.status === 'cancelled') return ''
+  if (!paypalConfigured() || deposit.isPaid(String(b.deposit_status || 'unpaid')) || b.deposit_status === 'waived' || b.status === 'cancelled') return ''
   const token = await deposit.issuePayToken(d, b.ref).catch(() => '')
   return token ? deposit.payLinkFor(token) : ''
 }

@@ -115,5 +115,20 @@ console.log('\n--- 6. v1.20.0: the email signature page ---')
   ok('the signature itself has no script, no tracking pixel and loads its logo from the live domain only', !/<script|gtm|google-analytics|facebook\.com\/tr|vercel\.app/i.test(html) && /src="https:\/\/theanxiouspatientexperience\.com\.au\/email-signature\/ape-signature-logo\.png"/.test(html))
 }
 
+console.log('\n--- 7. v1.21.0: the questionnaire request page and the short links ---')
+{
+  const fs = await import('node:fs')
+  const proxySrc = fs.readFileSync('src/proxy.ts', 'utf8')
+  const app = new RegExp(/const APP = \/(.*)\/\n/.exec(proxySrc)![1])
+  ok('the proxy passes /questionnaire/ (on its own) and /q/CODE to Next.js', app.test('/questionnaire/') && app.test('/questionnaire') && app.test('/q/ABCD234567') && !app.test('/quality/'))
+  ok('both live with the private pages, whose layout cannot add Tag Manager', fs.existsSync('src/app/(site)/questionnaire/page.tsx') && fs.existsSync('src/app/(site)/q/[code]/route.ts') && !fs.existsSync('src/app/(public)/q'))
+  const src = ['src/app/(site)/questionnaire/page.tsx', 'src/app/(site)/questionnaire/RequestForm.tsx', 'src/app/(site)/q/[code]/route.ts', 'src/app/api/questionnaire/request/route.ts'].map((f) => fs.readFileSync(f, 'utf8')).join('\n')
+  ok('no Tag Manager, analytics or Pixel in them, the page is noindex and the short link sends no referrer', !/gtm|googletagmanager|gtag|dataLayer|fbq|APE_TM/i.test(src.replace(/\/\*[\s\S]*?\*\//g, '')) && /index: false/.test(src) && /'Referrer-Policy': 'no-referrer'/.test(src))
+  const robots = fs.readFileSync('scripts/render-site.ts', 'utf8')
+  ok('robots.txt disallows /questionnaire/, /q/ and /plan/', /Disallow: \/questionnaire\/\\n/.test(robots) && /Disallow: \/q\/\\n/.test(robots) && /Disallow: \/plan\/\\n/.test(robots))
+  const nc = fs.readFileSync('next.config.mjs', 'utf8')
+  ok('next.config sends /q/ with noindex, no-store and no referrer', nc.split('\n').some((l) => l.includes("source: '/q/:path*'") && /noindex/.test(l) && /no-store/.test(l) && /no-referrer/.test(l)))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

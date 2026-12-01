@@ -11,6 +11,7 @@ import { Modal, Notice, Toggle, Field, TextInput, TextArea } from '../ui/fields'
 import { when } from '../lib/format'
 import { BookingPlans } from './Plans'
 import { NOTE_MAX, NOTE_HELP, QUICK_NOTES, firstLine, onboardingState, questionnaireLabel, type NoteView } from '@/booking/followup'
+import { AddBooking } from './AddBooking'
 
 const API = '/api/dashboard/bookings'
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -19,7 +20,7 @@ export type Booking = {
   ref: string; start: string; day: string; time: string; when: string; name: string; email: string; phone: string
   notes: string; price: number; special: boolean; status: 'requested' | 'confirmed' | 'cancelled'; depositPaid: boolean; createdAt: string
   heldUntil?: string | null; cancelReason?: string
-  deposit: { status: 'unpaid' | 'paid' | 'manual' | 'refunded' | 'failed'; label: string; amount: number | null; paidAt: string | null; note: string; captureId: string | null; paypalUrl: string | null; method?: string }
+  deposit: { status: 'unpaid' | 'paid' | 'manual' | 'refunded' | 'failed' | 'waived'; label: string; amount: number | null; paidAt: string | null; note: string; captureId: string | null; paypalUrl: string | null; method?: string }
   /** v1.8.3: '' (before v1.8.3) | sent | retry | failed */
   emails: { patient: string; team: string }
   /** v1.9.0: the welcome pack email */
@@ -32,6 +33,8 @@ export type Booking = {
   /** v1.16.0: the Onboarding call tick, and the team's notes (newest first) */
   onboarding?: { doneAt: string | null; by: string }
   teamNotes?: NoteView[]
+  /** v1.21.0: added by the team (a phone booking), who added it, and its terms line */
+  phoneBooking?: boolean; addedBy?: string; termsLine?: string
 }
 
 const dobText = (b: Pick<Booking, 'dob' | 'age'>) => (b.dob ? `${new Date(`${b.dob}T00:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })} (age ${b.age})` : 'not given')
@@ -43,7 +46,7 @@ export type BookingData = {
   pricing: { appointment: number; deposit: number }
   booking: { startDate: string; minNoticeHours: number; weeksAhead: number; days: number[]; startTimes: string[]; dayNames: string[]; standard: { days: number[]; startTimes: string[] }; custom: boolean }
   bookings: Booking[]
-  questionnaire: { welcome: boolean; online: boolean; byRef: Record<string, { status: string; submittedAt: string | null; sentAt: string | null; draftSavedAt?: string | null; expiresAt?: string | null; id: string }> }
+  questionnaire: { welcome: boolean; online: boolean; byRef: Record<string, { status: string; submittedAt: string | null; sentAt: string | null; draftSavedAt?: string | null; expiresAt?: string | null; id: string }>; canCopy?: boolean }
   blocks: { day: string; time: string | null; note: string }[]
   special: {
     enabled: boolean; price: number; regular: number; from: string; to: string; max: number; used: number; showing: boolean
@@ -71,6 +74,13 @@ const ERR: Record<string, string> = {
   note_gone: 'That note has already been deleted (perhaps by someone else). The list has been refreshed.',
   not_your_note: 'Only the person who wrote a note can change it. Administrators can delete any note.',
   not_found: 'That booking could not be found. Please refresh the page.',
+  // v1.21.0: Copy questionnaire link
+  q_off: 'The online questionnaire is switched off, so there is no link to copy.',
+  q_submitted: 'This patient has already sent their questionnaire back, so there is no link to copy.',
+  q_past: 'This appointment was more than a week ago, so the questionnaire link has expired.',
+  q_cancelled: 'This booking is cancelled.',
+  q_no_permission: 'Only people with "Can view patient questionnaires" can copy a patient\'s private link (it opens their saved answers). For a text, you can send the general link: theanxiouspatientexperience.com.au/questionnaire',
+  q_not_found: 'That booking could not be found. Please refresh the page.',
 }
 const errText = (e?: string) => (e && ERR[e]) || 'Something went wrong. Please try again, or contact GYA if it keeps happening.'
 const money = (n: number) => `$${Number(n).toLocaleString('en-AU')}`
@@ -130,6 +140,9 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
   const [ask, setAsk] = useState<Booking | null>(null)
   const [manual, setManual] = useState<{ b: Booking; note: string } | null>(null)
   const [busy, setBusy] = useState('')
+  // v1.21.0: Add a booking, and the last copied questionnaire link (shown so it can be copied again by hand)
+  const [adding, setAdding] = useState(false)
+  const [copied, setCopied] = useState<{ ref: string; url: string; expiresAt: string } | null>(null)
   const now = Date.now()
   // v1.17.0: the team emails' "Open this booking" button links to /admin/bookings?ref=APE-XXXXXX
   useEffect(() => {
@@ -198,6 +211,17 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
   }
 
   // v1.16.0: the team's notes are deliberately not in the CSV (see the v1.16.0 report)
+  // v1.21.0: a short private link for one patient, copied for a personal text (a new one each time)
+  async function copyQuestionnaireLink(b: Booking) {
+    setBusy(b.ref)
+    try {
+      const j = await call('POST', { action: 'q-link', ref: b.ref })
+      if (!j.ok) { toast(errText(j.error), 'bad'); return }
+      setCopied({ ref: b.ref, url: j.url, expiresAt: j.expiresAt })
+      try { await navigator.clipboard.writeText(j.url); toast(`${b.name}'s questionnaire link is copied. Paste it into your text.`, 'good') } catch { toast('The link is shown below the booking: select it and copy it.', 'good') }
+    } finally { setBusy('') }
+  }
+
   function csv() {
     const rows = [['Reference', 'Appointment', 'First name', 'Last name', 'Date of birth', 'Age', 'Age at appointment', 'Parent or guardian', 'Email', 'Phone', 'Fee', 'Opening special', 'Status', 'Deposit received', 'Paid by', 'Deposit policy version', 'Deposit policy agreed', 'Source', 'Campaign', 'Note from patient', 'Requested on']]
     for (const b of shown) rows.push([b.ref, b.when, b.firstName || b.name, b.lastName, b.dob || 'not given', b.age === null ? '' : String(b.age), b.ageAtAppointment === null ? '' : String(b.ageAtAppointment), b.guardianName || '', b.email, b.phone, money(b.price), b.special ? 'Yes' : 'No', b.status, b.depositPaid ? 'Yes' : 'No', b.deposit.method || '', b.terms.version, b.terms.consentAt || b.terms.payReadAt ? when((b.terms.consentAt || b.terms.payReadAt)!) : '', b.source?.label || '', b.source?.campaign || '', b.notes, when(b.createdAt)])
@@ -212,6 +236,7 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
   if (!data) return <div className="panel"><p className="empty">{error || 'Loading bookings...'}</p></div>
   const depositChip = (b: Booking) => b.deposit.status === 'paid' ? <span className="chip good" title={b.deposit.captureId || ''}>Received</span>
     : b.deposit.status === 'manual' ? <span className="chip good" title={b.deposit.note}>Received (manual)</span>
+      : b.deposit.status === 'waived' ? <span className="chip grey" title={b.deposit.note}>No deposit</span>
       : b.deposit.status === 'refunded' ? <span className="chip grey">Refunded</span>
         : b.deposit.status === 'failed' ? <span className="chip warn" title={b.deposit.note}>Failed</span>
           : <span className="chip grey">Not paid</span>
@@ -230,6 +255,9 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
     return <>
       {b.welcome.status === 'failed' ? <span className="chip warn">Not sent: failed</span> : sent || <span className="chip grey">Not sent</span>}
       {ql ? <><br /><span className={`chip ${ql.tone}`} data-q={ql.key}>{ql.text}</span></> : null}
+      {data.questionnaire?.online && b.status !== 'cancelled' && ql?.key !== 'completed' && new Date(b.start).getTime() + 7 * 86400000 > now
+        ? <><br /><button className="btn small ghost" data-copy-q={b.ref} disabled={busy === b.ref} title={data.questionnaire.canCopy ? 'A short private link for this patient, for a text' : 'Needs "Can view patient questionnaires"'} onClick={() => copyQuestionnaireLink(b)}>Copy questionnaire link</button></> : null}
+      {copied?.ref === b.ref ? <><br /><input className="input copied-link" readOnly value={copied.url} aria-label="The copied questionnaire link" onFocus={(e) => e.currentTarget.select()} /><span className="muted"> Works until {new Date(copied.expiresAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short' })}</span></> : null}
     </>
   }
   // v1.16.0: the Onboarding call marker and the notes marker; either one opens the booking
@@ -273,6 +301,7 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
           <span style={{ flex: 1 }} />
           <input className="input search" aria-label="Search bookings" placeholder="Search bookings" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn" onClick={csv}>{Icon.download()} Download for Excel (CSV)</button>
+          <button className="btn primary" data-add-booking disabled={!data.database} onClick={() => setAdding(true)}>{Icon.plus()} Add a booking</button>
         </div>
         <div className="table-wrap">
           <table className="table bookings-table">
@@ -282,7 +311,7 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
               {shown.map((b) => (
                 <React.Fragment key={b.ref}>
                   <tr>
-                    <td><b>{b.when}</b><br /><span className="muted">{b.ref}</span></td>
+                    <td><b>{b.when}</b><br /><span className="muted">{b.ref}</span>{b.phoneBooking ? <><br /><span className="chip blue" data-phone-booking title={b.addedBy ? `Added by ${b.addedBy}` : ''}>Added by the team (phone)</span></> : null}</td>
                     <td><button className="btn ghost small t-title" aria-expanded={open === b.ref} onClick={() => setOpen(open === b.ref ? null : b.ref)}>{b.name}</button>
                       <br /><span className="muted">DOB {dobText(b)}</span>{b.ageAtAppointment !== null ? <><br /><span className="muted">Age {b.ageAtAppointment} at appointment</span></> : null}{b.ageAtAppointment !== null && b.ageAtAppointment < 18 ? <> <span className="chip warn" title="Under 18 at the appointment">Under 18</span></> : null}{b.guardianName ? <><br /><span className="muted">Parent or guardian: {b.guardianName}</span></> : null}<div className="t-follow">{followCell(b)}</div></td>
                     <td>{b.phone ? <><a href={`tel:${b.phone.replace(/[^\d+]/g, '')}`}>{b.phone}</a><br /></> : null}<a href={`mailto:${b.email}`}>{b.email}</a></td>
@@ -321,14 +350,14 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
                         {b.guardianName ? <div><dt>Parent or guardian</dt><dd>{b.guardianName}</dd></div> : null}
                         <div><dt>Phone</dt><dd>{b.phone || <span className="muted">not given</span>}</dd></div>
                       </dl>
-                      <p className="help" style={{ margin: 0 }}>Requested {when(b.createdAt)}.{' '}
+                      <p className="help" style={{ margin: 0 }}>{b.phoneBooking ? <>Added by the team (phone){b.addedBy ? ` by ${b.addedBy.replace(/\s*<[^>]*>\s*$/, '') || b.addedBy}` : ''}, {when(b.createdAt)}. {b.termsLine}.</> : <>Requested {when(b.createdAt)}.{' '}
                         {b.terms.consentAt || b.terms.payReadAt
                           ? <>Deposit policy agreed: {when((b.terms.consentAt || b.terms.payReadAt)!)}, version {b.terms.version || 'not recorded'}{b.terms.consentAt && b.terms.payReadAt ? ` (and again on the pay-later page, ${when(b.terms.payReadAt)})` : ''}.</>
                           : <>Booked before 17 November 2026: the deposit and cancellation policy was accepted (no time recorded).</>}
-                        {b.source ? <> Came from: {b.source.label}{b.source.campaign ? ` (${b.source.campaign})` : ''}.</> : null}</p>
+                        {b.source ? <> Came from: {b.source.label}{b.source.campaign ? ` (${b.source.campaign})` : ''}.</> : null}</>}</p>
                       <p className="help" style={{ margin: '6px 0 0' }}><b>Deposit:</b> {b.deposit.label}{b.deposit.amount ? `, ${money(b.deposit.amount)}` : ''}{b.deposit.paidAt ? `, ${when(b.deposit.paidAt)}` : ''}{b.deposit.method ? `, paid by ${b.deposit.method}` : ''}{b.deposit.captureId ? `, PayPal transaction ${b.deposit.captureId}` : ''}{b.deposit.note ? `. ${b.deposit.note}` : ''}
                         {b.deposit.paypalUrl ? <> <a href={b.deposit.paypalUrl} target="_blank" rel="noopener">View in PayPal</a></> : null}</p>
-                      {b.deposit.status === 'manual' && b.status !== 'cancelled' ? <button className="btn small ghost" style={{ marginTop: 8 }} onClick={() => update(b, { depositPaid: false }, 'Deposit marked as not received.')}>Undo manual mark</button> : null}
+                      {(b.deposit.status === 'manual' || b.deposit.status === 'waived') && b.status !== 'cancelled' ? <button className="btn small ghost" style={{ marginTop: 8 }} onClick={() => update(b, { depositPaid: false }, 'Deposit marked as not received.')}>Undo manual mark</button> : null}
                     </td></tr>
                   ) : null}
                 </React.Fragment>
@@ -352,6 +381,13 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
         {' '}If a patient cancels, press Cancel booking and the time opens up on the website again.</p>
       </div>
 
+      {adding ? <AddBooking data={data} onClose={() => setAdding(false)} onSaved={async (r) => {
+        setAdding(false)
+        const w = r.welcome
+        toast(`${r.name}'s booking is added (${r.ref}) and the time is blocked on Book Now.${w ? (w.sent ? ` The welcome pack has been emailed to ${r.email}.` : ` The welcome pack was not sent (${w.reason || 'it failed'}): use Send welcome pack on the booking.`) : ''}`, w && !w.sent ? 'bad' : 'good')
+        setFilter('all'); setQ(r.ref); setOpen(r.ref)
+        await reload()
+      }} /> : null}
       {manual ? (
         <Modal title="Mark the deposit as received by hand" onClose={() => setManual(null)} narrow footer={<>
           <button className="btn" onClick={() => setManual(null)}>Back</button>

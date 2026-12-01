@@ -42,6 +42,8 @@ const INSERT = `
   SELECT $1, $2::timestamptz, $3, $4, $5, $6, CASE WHEN s.ok THEN $8::int ELSE $9::int END, s.ok, $13, $14, $15::date, $16, $17::timestamptz, $18, $19, $20, NULLIF($21, '')
   FROM (SELECT ($7::boolean AND (SELECT count(*) FROM ape_bookings WHERE special AND status <> 'cancelled') < $10::int) AS ok) s
   WHERE NOT EXISTS (SELECT 1 FROM ape_blocks b WHERE b.day = $11::date AND (b.time IS NULL OR b.time = $12))
+    -- v1.21.0: nor overlapping a booking the team added by phone at another time (70 minutes each)
+    AND NOT EXISTS (SELECT 1 FROM ape_bookings x WHERE x.status <> 'cancelled' AND x.slot_start > $2::timestamptz - interval '${core.APPOINTMENT_MINUTES} minutes' AND x.slot_start < $2::timestamptz + interval '${core.APPOINTMENT_MINUTES} minutes')
   ON CONFLICT DO NOTHING
   RETURNING ref, price, special`
 

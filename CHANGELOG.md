@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.21.0 (1 Dec 2026): phone bookings with the welcome pack, and a questionnaire link for text reminders
+
+Update to the existing repo, on top of 1.20.0 (GitHub main `cf8b72e`, tree `cf924057`). From Lorna's email of
+1 Dec 2026.
+
+- **Add a booking (Bookings):** for a patient booked by phone.
+  - The form has the same patient checks as Book Now, a time from the website's own times (or "Allow another time",
+    with a warning), the fee, the deposit (taken in practice, no deposit, or not paid yet), notes, and "Send the
+    welcome pack now" (on by default).
+  - It saves in the same locked step as Book Now (`src/booking/phone.ts`), so a time can't be double booked. The
+    booking is Confirmed, with source "Added by the team (phone)", who added it, and "Terms: not accepted online
+    (booked by phone)".
+  - The time leaves Book Now straight away, and Cancel frees it.
+  - A special-priced phone booking takes one of the opening special's places, and is refused when none are left.
+  - The team email is marked "added by the team". The welcome pack is the same email Mark confirmed sends, logged
+    the same way, plus a line linking to the booking terms and the privacy policy (new wording, for Lorna's approval).
+  - No PayPal link is sent from here.
+- **Overlaps:** a booking now blocks every website time it overlaps (70 minutes). Website times are 80 minutes apart,
+  so this only matters for a phone booking at another time. Restore refuses a booking that would now overlap.
+- **/questionnaire/:** one link for everyone, for text reminders.
+  - The patient enters their email and date of birth. If they match an upcoming booking whose questionnaire isn't
+    yet sent back, the private link is emailed to them.
+  - The page shows the same message whatever was entered, and never shows the questionnaire, answers, a name or an
+    appointment.
+  - Limited to 5 tries per IP and per email in 15 minutes, with a honeypot. Logged without the email or date of birth.
+  - New email type `questionnaire-link`, with a test in Email check.
+- **Copy questionnaire link (Bookings):** a short private link, `/q/` plus 10 letters, for a one-off text.
+  - Only for people with "Can view patient questionnaires".
+  - Each copy is a new link, logged with who and when (never the link).
+  - Extra links (`ape_q_links`) never stop the welcome email's link, and saved answers are kept.
+- **robots.txt:** now also disallows `/questionnaire/`, `/q/` and `/plan/`.
+- **Database:** additive only. `ape_bookings.added_by`, the `ape_q_links` table, and the deposit status `waived`.
+- **Tests:** new `test:phone` (46) and `test:qlink` (36). `test:gtm` checks the new pages (69). `qa:gtm` checks
+  robots, the sitemap and the headers for them.
+
 ## 1.20.0 (1 Dec 2026): APE email signature page, Google profile check, plan items confirmed
 
 Update to the existing repo, on top of 1.19.0 (GitHub main `8b77cfd`, tree `6b1cf3dc`). From Lorna's email of

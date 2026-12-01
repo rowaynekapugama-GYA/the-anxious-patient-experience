@@ -201,6 +201,22 @@ of places stay in `content/booking.json` (GYA).
 - **Questionnaire top**: full name and date of birth, filled in from the booking, needed to send, sealed with the
   answers; the dashboard flags "Name or DOB differs from the booking".
 
+## Phone bookings and the questionnaire link (v1.21.0)
+
+- **Add a booking (Bookings):** adds a phone booking, Confirmed, in the same locked step as Book Now
+  (`src/booking/phone.ts`). The time leaves Book Now at once, and Cancel frees it. "Send the welcome pack now" sends
+  the same welcome email as Mark confirmed. A special-priced phone booking uses one of the special's places. To hold
+  a time without a patient, use Availability > Block a time.
+- **/questionnaire/:** the general link for text reminders. The patient enters their email and date of birth, and
+  their private link is emailed to them if those match an upcoming booking (`src/lib/qlinks.ts`). The page always
+  says the same thing. It is limited per IP and per email, and is noindex, no referrer, disallowed in robots and has
+  no Tag Manager.
+- **Copy questionnaire link:** a short `/q/CODE` link for one patient. Only for people with "Can view patient
+  questionnaires", and every copy is logged.
+- **Extra links:** extra private links live in `ape_q_links` (hashes only; a short code keeps its link sealed with
+  `QUESTIONNAIRE_ENCRYPTION_KEY`), so the welcome email's link keeps working.
+- **Tests:** `npm run test:phone` and `npm run test:qlink`, against a test database only.
+
 ## Email signature (v1.20.0)
 
 `/email-signature/` shows the APE Gmail signature in two versions (from Lorna, and from the APE team), with a Copy

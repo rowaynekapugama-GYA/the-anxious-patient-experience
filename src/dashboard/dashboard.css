@@ -705,3 +705,14 @@ body.pe-full .pd-main { padding-bottom: 16px; padding-top: calc(var(--pd-top) + 
 .plan-on-booking .actions { margin-top: 8px; flex-wrap: wrap; gap: 8px; }
 .select.small { min-height: 34px; padding: 4px 30px 4px 10px; font-size: 14px; max-width: 100%; }
 @media (max-width: 640px) { .plan-library li { flex-wrap: wrap; } }
+
+/* v1.21.0: Bookings > Add a booking, and the copied questionnaire link */
+.add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.add-grid > div > .field, .add-grid > .field { margin-bottom: 10px; }
+.dob-row { display: flex; gap: 8px; max-width: 280px; }
+.dob-row .input { flex: 1; min-width: 0; width: auto; }
+.dob-row .input:nth-child(3) { flex: 1.5; }
+.check-line { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; cursor: pointer; }
+.check-line input { width: 16px; height: 16px; margin: 0; }
+.input.copied-link { margin-top: 6px; font-size: 12px; padding: 4px 8px; width: 100%; max-width: 260px; }
+@media (max-width: 640px) { .add-grid { grid-template-columns: 1fr; } }

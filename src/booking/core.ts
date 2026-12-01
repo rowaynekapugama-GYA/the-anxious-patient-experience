@@ -134,8 +134,16 @@ export function checkSlot(cfg: Cfg, iso: string, now: number): { error: string; 
   return { error: '', day: p.day, time: p.hm, start }
 }
 
+/** v1.21.0: how long an appointment is. A booking blocks every website time it overlaps (website times are 80 minutes
+ *  apart, so a website booking only ever blocks its own time; a phone booking at another time can block one or two). */
+export const APPOINTMENT_MINUTES = 70
+const APPT_MS = APPOINTMENT_MINUTES * 60000
+/** Does an appointment starting at `start` overlap any of these booked start times? */
+export const overlaps = (start: number, busy: number[]) => busy.some((b) => b < start + APPT_MS && b + APPT_MS > start)
+
 export type Block = { day: string; time: string | null; note: string }
-export type State = { db: boolean; blocks: Block[]; taken: Set<string>; specialUsed: number; schedule: Schedule | null }
+/** v1.21.0: busy is every booked start time (ms), so a phone booking at another time blocks what it overlaps. */
+export type State = { db: boolean; blocks: Block[]; taken: Set<string>; specialUsed: number; schedule: Schedule | null; busy?: number[] }
 const blockedBy = (blocks: Block[], day: string, time: string) => blocks.find((x) => x.day === day && (!x.time || x.time === time))
 
 /** Times patients can book now, each with its price. */
@@ -151,6 +159,7 @@ export function availability(cfg: Cfg, state: State, now: number) {
       if (start.getTime() < earliest) continue
       if (blockedBy(state.blocks, day, time)) continue
       if (state.taken.has(start.toISOString())) continue
+      if (state.busy && overlaps(start.getTime(), state.busy)) continue
       const special = specialOpen && inSpecialWindow(cfg, day)
       slots.push({ start: start.toISOString(), day, time, special, price: special ? o.price : cfg.pricing.appointment })
     }
@@ -328,6 +337,24 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ape_booking_notes_booking ON ape_booking_notes (booking_id, created_at DESC)`,
   `ALTER TABLE ape_bookings ADD COLUMN IF NOT EXISTS onboarding_done_at timestamptz`,
   `ALTER TABLE ape_bookings ADD COLUMN IF NOT EXISTS onboarding_by text NOT NULL DEFAULT ''`,
+  // v1.21.0: bookings the team adds by hand (a phone booking): source 'phone', and who added it (name and email).
+  // A phone booking did not tick the online terms, so its terms columns stay empty.
+  `ALTER TABLE ape_bookings ADD COLUMN IF NOT EXISTS added_by text NOT NULL DEFAULT ''`,
+  // v1.21.0: extra private questionnaire links for one booking's questionnaire, so a link copied in the dashboard or
+  // requested on /questionnaire/ never stops the one in the welcome email. Only hashes are kept. A short code
+  // (/q/ABCD234567) keeps its full link sealed with QUESTIONNAIRE_ENCRYPTION_KEY, so the code can open it.
+  `CREATE TABLE IF NOT EXISTS ape_q_links (
+     id bigserial PRIMARY KEY,
+     questionnaire_id text NOT NULL,
+     booking_ref text NOT NULL,
+     token_hash text UNIQUE NOT NULL,
+     short_hash text UNIQUE,
+     sealed_token text,
+     kind text NOT NULL,
+     expires_at timestamptz NOT NULL,
+     created_by text NOT NULL DEFAULT '',
+     created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS ape_q_links_ref ON ape_q_links (booking_ref)`,
   `CREATE TABLE IF NOT EXISTS ape_paypal_events (
      event_id text PRIMARY KEY,
      event_type text NOT NULL,
@@ -420,6 +447,7 @@ export async function readState(): Promise<{ cfg: Cfg; state: State }> {
       db: true,
       blocks: blocks.map((r) => ({ day: r.day, time: r.time || null, note: r.note || '' })),
       taken: new Set(taken.map((r) => new Date(r.slot_start).toISOString())),
+      busy: taken.map((r) => new Date(r.slot_start).getTime()),
       specialUsed: Number(used[0]?.n) || 0,
       schedule: schedule.schedule || null,
     },

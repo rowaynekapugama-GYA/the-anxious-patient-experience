@@ -57,6 +57,8 @@ const nextConfig = {
       // v1.9.0: Lorna's welcome pack PDFs are sent to patients, not meant for search results
       { source: '/downloads/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
       { source: '/questionnaire/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }, { key: 'Cache-Control', value: 'no-store' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
+      // v1.21.0: the short questionnaire link (/q/CODE), the same as the questionnaire
+      { source: '/q/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }, { key: 'Cache-Control', value: 'no-store' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
       // v1.18.0: the patient's private treatment plan link, the same as the questionnaire
       { source: '/plan/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }, { key: 'Cache-Control', value: 'no-store' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
       // v1.20.0: the email signature page and its logo: never in search results (the logo stays cacheable for Gmail)

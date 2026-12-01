@@ -15,7 +15,8 @@ import { shell, panel, status, button, TEAM_FOOTER } from '@/email/layout'
 import { DEFAULTS } from '@/site.config'
 
 export const PAY_LINK_DAYS = 14
-export type DepositStatus = 'unpaid' | 'paid' | 'manual' | 'refunded' | 'failed'
+/** v1.21.0: 'waived' is a phone booking the team marked "No deposit for this booking". */
+export type DepositStatus = 'unpaid' | 'paid' | 'manual' | 'refunded' | 'failed' | 'waived'
 export type BookingRow = {
   ref: string; slot_start: string | Date; name: string; email: string; phone: string; status: string; price: number | string
   deposit_paid: boolean; deposit_status: DepositStatus; deposit_amount: string | null; deposit_paid_at: string | null; deposit_note: string
@@ -92,7 +93,7 @@ export async function recordFailure(d: core.Db, ref: string, note: string): Prom
 export async function setManual(d: core.Db, ref: string, paid: boolean, note: string, by: string): Promise<boolean> {
   const r = paid
     ? await d.query(`UPDATE ape_bookings SET deposit_status = 'manual', deposit_paid = true, deposit_paid_at = now(), deposit_note = $2, hold_until = NULL, updated_at = now() WHERE ref = $1 AND deposit_status <> 'paid' RETURNING ref`, [ref, `${note}${note ? ' ' : ''}(marked by ${by})`.trim()])
-    : await d.query(`UPDATE ape_bookings SET deposit_status = 'unpaid', deposit_paid = false, deposit_paid_at = NULL, deposit_note = $2, updated_at = now() WHERE ref = $1 AND deposit_status IN ('manual', 'failed', 'refunded') RETURNING ref`, [ref, `${note}${note ? ' ' : ''}(unmarked by ${by})`.trim()])
+    : await d.query(`UPDATE ape_bookings SET deposit_status = 'unpaid', deposit_paid = false, deposit_paid_at = NULL, deposit_note = $2, updated_at = now() WHERE ref = $1 AND deposit_status IN ('manual', 'failed', 'refunded', 'waived') RETURNING ref`, [ref, `${note}${note ? ' ' : ''}(unmarked by ${by})`.trim()])
   return r.length > 0
 }
 
@@ -101,7 +102,7 @@ export function depositView(row: Partial<BookingRow>) {
   const status = (row.deposit_status || (row.deposit_paid ? 'manual' : 'unpaid')) as DepositStatus
   return {
     status,
-    label: status === 'paid' ? 'Received' : status === 'manual' ? 'Received (marked by hand)' : status === 'refunded' ? 'Refunded' : status === 'failed' ? 'Failed' : 'Not paid',
+    label: status === 'paid' ? 'Received' : status === 'manual' ? 'Received (marked by hand)' : status === 'waived' ? 'No deposit for this booking' : status === 'refunded' ? 'Refunded' : status === 'failed' ? 'Failed' : 'Not paid',
     amount: row.deposit_amount ? Number(row.deposit_amount) : null,
     paidAt: row.deposit_paid_at || null,
     note: row.deposit_note || '',
