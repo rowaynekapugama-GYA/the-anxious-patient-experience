@@ -20,7 +20,7 @@ export type PhraseProblem = { where: string; found: string; why: string }
  * plan (fixed wording, chosen options and everything typed), so a treatment row that just says "inhalation sedation" is
  * fine when the plan already has the line about talking through how it works and its risks.
  */
-export function phraseProblems(texts: { where: string; text: string }[], context = ''): PhraseProblem[] {
+export function phraseProblems(texts: { where: string; text: string }[], context = '', chosen: { where: string; text: string }[] = []): PhraseProblem[] {
   // the risks line can be anywhere on the plan (in the same paragraph, a chosen comfort option or the form's wording)
   const risksOnPlan = RISKS.test(context)
   const out: PhraseProblem[] = []
@@ -29,6 +29,14 @@ export function phraseProblems(texts: { where: string; text: string }[], context
     if (/\u2014/.test(t.text)) out.push({ where: t.where, found: 'a long dash', why: 'house style: use a comma or a full stop' })
     const sed = SEDATION.exec(t.text)
     if (sed && !RISKS.test(t.text) && !risksOnPlan) out.push({ where: t.where, found: sed[0], why: 'wording about sedation needs the line that we will talk through how it works and its risks beforehand' })
+  }
+  // v1.24.0: options ticked on the plan count too (only for sedation: the options themselves were approved with the
+  // form). The risks line has to be on the plan itself, so taking out the section that has it is caught. The form's
+  // own fixed wording is not counted as a mention: it was approved with the form (Lorna's "What to do now" invites the
+  // patient to discuss sedation options, which is not a recommendation).
+  for (const c of chosen) {
+    const sed = SEDATION.exec(c.text)
+    if (sed && !RISKS.test(c.text) && !risksOnPlan && !out.some((p) => p.where === c.where)) out.push({ where: c.where, found: sed[0], why: 'the plan mentions sedation, so it needs the line that we will talk through how it works and its risks beforehand. Put back the section that has it, or add that line' })
   }
   return out
 }

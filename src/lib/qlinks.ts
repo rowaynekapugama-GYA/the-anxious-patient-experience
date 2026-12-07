@@ -145,13 +145,13 @@ export async function copyLink(payload: Payload, ref: string, user: { id: string
 
 // ---------------------------------------------------------------- /questionnaire/ (one link for everyone)
 
-/** The page's one answer, whatever happened. NEW COPY for Lorna to approve. */
+/** The page's one answer, whatever happened. Approved by Lorna, 6 Dec 2026. */
 export const REQUEST_DONE = "Thanks. If those details match a booking, we've emailed your link. Please check your inbox and junk folder."
 export const REQUEST_BUSY = 'Please try again in a few minutes.'
-/** The page's heading and line. NEW COPY for Lorna to approve. */
+/** The page's heading and line. Approved by Lorna, 6 Dec 2026. */
 export const REQUEST_HEADING = 'Your pre-appointment questionnaire'
 export const REQUEST_LEAD = "Enter the email address you booked with and your date of birth, and we'll send your private questionnaire link straight to your inbox."
-/** The email it sends. NEW COPY for Lorna to approve. */
+/** The email it sends. Approved by Lorna, 6 Dec 2026. */
 export const LINK_EMAIL = {
   subject: 'Your APE questionnaire link',
   heading: 'Your questionnaire link',

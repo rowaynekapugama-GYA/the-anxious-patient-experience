@@ -54,10 +54,11 @@ On the booking, press **Copy questionnaire link** under the questionnaire status
 - If the patient has already sent their questionnaire back, or the appointment was more than a week ago, it says so
   instead.
 
-## Privacy policy section 14: suggested first paragraph (not published, for Lorna to approve)
+## Privacy policy section 14, first paragraph (approved 6 Dec 2026, published in v1.24.0)
 
-Section 14 currently says the link "is unique to your booking, works once and stops working a week after your
-appointment". With v1.21.0, the first paragraph could become:
+Section 14 used to say the link "is unique to your booking, works once and stops working a week after your
+appointment". Lorna approved the new wording with the rest of this release's wording on 6 Dec 2026, and v1.24.0
+publishes it (only where the dashboard still had the old paragraph). It now reads:
 
 > Before your first appointment we may email you a welcome pack and a private link to an online new patient
 > questionnaire. You can also ask for your link on our website by entering the email address you booked with and your
@@ -68,4 +69,4 @@ appointment". With v1.21.0, the first paragraph could become:
 > plan your visit safely and make it as comfortable as possible. Answering is voluntary: you can leave any question
 > blank and talk it through with us in person instead.
 
-The other two paragraphs of section 14 stay as they are. Once Lorna approves, change it in Pages > Privacy Policy.
+The other two paragraphs of section 14 stay as they are. See `docs/APPROVED-WORDING-2026-12-06.md`.

@@ -1,6 +1,6 @@
 # Treatment plans: a guide for Lorna, Alex and the APE team
 
-Updated 27 November 2026.
+Updated 7 December 2026.
 
 ## Who can use them
 
@@ -16,8 +16,8 @@ screen. Every view, change, send and download is recorded in the audit log.
    **Start from**:
    - a blank plan;
    - one of your templates;
-   - an earlier plan, which keeps its choices, tick boxes and added paragraphs. Everything typed for that patient is
-     cleared.
+   - an earlier plan, which keeps its choices, tick boxes, added paragraphs and sections. Everything typed for that
+     patient is cleared.
 
 The patient's name, date of birth, booking reference and appointment come from the booking. Nothing is typed twice.
 
@@ -34,6 +34,36 @@ The patient's name, date of birth, booking reference and appointment come from t
 - A yellow box appears if some wording cannot be used: claims that something will not hurt, promises of a result,
   or comparisons with other dentists. Sedation wording also needs the line about talking through how it works and its
   risks somewhere on the plan. The plan cannot be finalised until the wording is changed.
+
+## Adding or removing a section for one patient
+
+While a plan is a draft, you can change which sections it has. **Changes here are for this patient's plan only.**
+Your form, your templates and every other patient's plan stay exactly as they are.
+
+- **Remove from this plan** (top right of a section) takes the section out of this plan, its PDF and the patient's
+  link. If you had typed something in it, you are asked first.
+- **Removed from this plan**, at the bottom, lists what you took out. **Put back** returns a section to its usual
+  place, with anything you typed in it.
+- **+ Add a section**, between sections and at the end, offers three choices:
+  - **a section from your form** that this plan does not show (one you removed);
+  - **from your paragraph library**, as its own section with a heading (it starts as the paragraph's name, which
+    you can change);
+  - **a new section for this patient only**: a heading, your own text and, if you want one, a list.
+- Added sections go where you pressed the button. **Up** and **Down** move them, and **Remove from this plan** takes
+  them out again. Your form's own sections always stay in the form's order.
+- `{first_name}`, `{appointment_date}` and `{dentist}` work in added sections too, and the same wording checks apply.
+- **Some sections stay in every plan** and show a small lock instead:
+  - the opening section (Dear {first_name}, and that the plan is theirs, with no pressure);
+  - What we discussed, because Recommended treatment is required;
+  - Making treatment gentle while inhalation sedation is ticked, because it has the line about talking through how it
+    works and its risks.
+
+  The patient's details at the top and the practice details at the bottom are on every plan anyway.
+- If a plan mentions sedation or happy gas anywhere, it can only be finalised with that risks line on it.
+- When you **finalise**, removed sections are left out for good, with anything typed in them. **Change this plan**
+  starts version 2 with the same sections.
+- **Save as a new template** keeps this plan's sections, so plans started from that template begin the same way.
+  Nothing is saved as a template unless you press it.
 
 ## Finalise, print, download, send
 
@@ -55,7 +85,8 @@ The patient's name, date of birth, booking reference and appointment come from t
 Go to **Treatment plans > Templates and paragraphs**.
 
 - **New template** lets you set up the wording for a kind of plan, for example a first visit with inhalation
-  sedation. **Save as a template** on any plan does the same from a plan you have written. Dates are never kept, and
+  sedation. **Save as a new template** on any plan does the same from a plan you have written, with that plan's
+  sections. Dates are never kept, and
   nothing about the patient is ever part of a template.
 - **Edit**, **Retire** and **Restore** manage templates and paragraphs. Retiring hides one without deleting it.
 - The paragraph library started with the wording on your form. **Add a paragraph** adds your own.

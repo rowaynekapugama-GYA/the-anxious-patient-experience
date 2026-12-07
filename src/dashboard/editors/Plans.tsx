@@ -9,7 +9,8 @@ import Link from 'next/link'
 import { useToast } from '../ui/Toast'
 import { Modal, Notice, Toggle, Field, TextInput, TextArea } from '../ui/fields'
 import { api } from '../lib/client'
-import { FIELD_TYPES, isField, fmtMoney, rowsTotal, ESTIMATE_LINE, EXTRA, extrasOf, fillText, planTexts, planContext, MERGE_FIELDS, type Answers, type FormDef, type Item, type ItemType, type Row, type Section, type Column, type Extras, type MergeContext } from '@/plans/form'
+import { FIELD_TYPES, isField, fmtMoney, rowsTotal, ESTIMATE_LINE, EXTRA, extrasOf, fillText, planWording, MERGE_FIELDS, type Answers, type FormDef, type Item, type ItemType, type Row, type Section, type Column, type Extras, type MergeContext, type Layout } from '@/plans/form'
+import { PlanSections, type PickedBlock } from './PlanSections'
 import { phraseProblems, type PhraseProblem } from '@/plans/phrases'
 
 const API = '/api/dashboard/plans'
@@ -25,7 +26,7 @@ type SwitchData = { switches: Switches; settings: Settings; me: Me; form: FormIn
 type Summary = { id: number; planNo: number; version: number; status: 'draft' | 'final'; bookingRef: string; patientName: string; appointmentAt: string | null; updatedAt: string; finalisedAt: string | null; versions: number; lastSentAt: string | null; liveLinks: number; retainUntil: string | null }
 type Plan = {
   id: number; planNo: number; version: number; status: 'draft' | 'final'; bookingRef: string; formVersion: number; form: FormDef
-  identity: { name: string; firstName: string; dob: string | null; ref: string; appointmentAt: string | null }; answers: Answers
+  identity: { name: string; firstName: string; dob: string | null; ref: string; appointmentAt: string | null }; answers: Answers; layout: Layout | null
   createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; finalisedAt: string | null; finalisedBy: string; retainUntil: string | null
   versions: { id: number; version: number; status: 'draft' | 'final'; finalisedAt: string | null; finalisedBy: string; createdAt: string; createdBy: string }[]
   links: { id: number; version: number; createdAt: string; createdBy: string; expiresAt: string; revokedAt: string | null; openedAt: string | null; openCount: number; live: boolean }[]
@@ -153,7 +154,7 @@ function SettingsPanel({ data, onSaved }: { data: SwitchData; onSaved: () => voi
 export const startFrom = (v: string) => (v.startsWith('t:') ? { templateId: Number(v.slice(2)) } : v.startsWith('p:') ? { fromPlanId: Number(v.slice(2)) } : {})
 export function StartFrom({ value, onChange, templates, plans }: { value: string; onChange: (v: string) => void; templates: TemplateSummary[]; plans: Summary[] }) {
   return (
-    <Field label="Start from" htmlFor="pl-start" help="A template fills in your saved wording. An earlier plan keeps its choices, tick boxes and added paragraphs; everything typed for that patient is cleared. You can change it all before finalising.">
+    <Field label="Start from" htmlFor="pl-start" help="A template fills in your saved wording and its sections. An earlier plan keeps its choices, tick boxes, added paragraphs and sections; everything typed for that patient is cleared. You can change it all before finalising.">
       <select id="pl-start" className="select" value={value} onChange={(e) => onChange(e.target.value)} data-start-from>
         <option value="">A blank plan</option>
         {templates.length ? <optgroup label="Your templates">{templates.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.name}</option>)}</optgroup> : null}
@@ -164,7 +165,7 @@ export function StartFrom({ value, onChange, templates, plans }: { value: string
 }
 
 // ================================================================ v1.19.0: the paragraph library, picked from in a plan or a template
-export function LibraryPicker({ blocks, onPick, onClose }: { blocks: Block[]; onPick: (body: string) => void; onClose: () => void }) {
+export function LibraryPicker({ blocks, onPick, onClose }: { blocks: Block[]; onPick: (body: string, block: Block) => void; onClose: () => void }) {
   const [q, setQ] = useState('')
   const list = blocks.filter((b) => !b.retiredAt && (!q || `${b.name} ${b.body}`.toLowerCase().includes(q.toLowerCase())))
   return (
@@ -172,7 +173,7 @@ export function LibraryPicker({ blocks, onPick, onClose }: { blocks: Block[]; on
       <input className="input search" aria-label="Search the library" placeholder="Search your paragraphs" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 12 }} />
       {!list.length ? <p className="empty">{blocks.length ? 'Nothing matches.' : 'Your library is empty. Add paragraphs on Treatment plans > Templates and paragraphs.'}</p> : (
         <ul className="list-plain plan-library">{list.map((b) => (
-          <li key={b.id}><span className="grow"><b>{b.name}</b><br /><span className="help plan-lib-body">{b.body}</span></span><button className="btn small primary" onClick={() => { onPick(b.body); onClose() }} data-pick-block={b.name}>Add</button></li>
+          <li key={b.id}><span className="grow"><b>{b.name}</b><br /><span className="help plan-lib-body">{b.body}</span></span><button className="btn small primary" onClick={() => { onPick(b.body, b); onClose() }} data-pick-block={b.name}>Add</button></li>
         ))}</ul>
       )}
     </Modal>
@@ -351,18 +352,21 @@ export function PlanEditor({ id }: { id: number }) {
   const [savedAt, setSavedAt] = useState('')
   const [ask, setAsk] = useState<null | 'finalise' | 'send' | 'revoke' | 'version' | 'delete' | 'template'>(null)
   const [blocks, setBlocks] = useState<Block[] | null>(null)
-  const [picking, setPicking] = useState<null | ((body: string) => void)>(null)
+  const [picking, setPicking] = useState<null | ((body: string, block: Block) => void)>(null)
+  const [layout, setLayout] = useState<Layout | null>(null)
   const [tplName, setTplName] = useState('')
   const [password, setPassword] = useState('')
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latest = useRef<Answers>({})
+  const latestLayout = useRef<Layout | null>(null)
 
   const load = useCallback(async () => {
     try {
       const j = await get<{ plan: Plan; settings: Settings }>(`id=${id}`)
       setPlan(j.plan); setSettings(j.settings); setAnswers(j.plan.answers); latest.current = j.plan.answers; setSavedAt(j.plan.updatedAt)
+      setLayout(j.plan.layout); latestLayout.current = j.plan.layout
       const s = await get<SwitchData>('switches=1'); setAdmin(s.me.admin)
     } catch (e) { setErr(msg(e)) }
   }, [id])
@@ -371,7 +375,7 @@ export function PlanEditor({ id }: { id: number }) {
   const save = useCallback(async () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null }
     setSaving('saving')
-    try { const r = await call<{ updatedAt: string }>({ action: 'save', id, answers: latest.current }); setSavedAt(r.updatedAt); setSaving('saved') } catch (e) { setSaving('dirty'); toast(msg(e), 'bad') }
+    try { const r = await call<{ updatedAt: string }>({ action: 'save', id, answers: latest.current, layout: latestLayout.current }); setSavedAt(r.updatedAt); setSaving('saved') } catch (e) { setSaving('dirty'); toast(msg(e), 'bad') }
   }, [id, toast])
   // the draft saves itself a couple of seconds after typing stops, and before the page is left
   useEffect(() => {
@@ -385,6 +389,12 @@ export function PlanEditor({ id }: { id: number }) {
     latest.current = next; setAnswers(next); setSaving('dirty')
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => { void save() }, 2000)
+  }
+  // v1.24.0: this plan's own sections, saved with the answers (a removal or a put back is saved straight away)
+  const changeLayout = (l: Layout, soon = false) => {
+    latestLayout.current = l; setLayout(l); setSaving('dirty')
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => { void save() }, soon ? 300 : 2000)
   }
 
   async function act(kind: NonNullable<typeof ask>) {
@@ -410,11 +420,12 @@ export function PlanEditor({ id }: { id: number }) {
   }
 
   // v1.19.0: the paragraph library, loaded the first time it is needed
-  const library = (then: (body: string) => void) => {
+  const library = (then: (body: string, block: Block) => void) => {
     setPicking(() => then)
     if (!blocks) get<{ blocks: Block[] }>('library=1').then((j) => setBlocks(j.blocks)).catch((e) => { toast(msg(e), 'bad'); setPicking(null) })
   }
-  const problems = plan ? phraseProblems(planTexts(plan.form, answers), planContext(plan.form, answers)) : []
+  const wording = plan ? planWording(plan.form, answers, layout) : null
+  const problems = wording ? phraseProblems(wording.texts, wording.context, wording.chosen) : []
   if (!plan || !settings) return <div className="panel"><p className="empty">{err || 'Loading...'}</p></div>
   const locked = plan.status !== 'draft'
   const ctx: MergeContext = { firstName: plan.identity.firstName, appointmentDate: plan.identity.appointmentAt ? new Date(plan.identity.appointmentAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'long', year: 'numeric' }) : '', dentist: settings.clinician }
@@ -449,7 +460,7 @@ export function PlanEditor({ id }: { id: number }) {
             <a className="btn" href={`/api/dashboard/plans/pdf?id=${plan.id}`} data-download>Download PDF</a>
             {isLatest ? <button className="btn" onClick={() => setAsk('version')}>Change this plan</button> : null}
           </>}
-          <button className="btn ghost" onClick={() => { setTplName(''); setAsk('template') }} data-save-template>Save as a template</button>
+          <button className="btn ghost" onClick={() => { setTplName(''); setAsk('template') }} data-save-template>Save as a new template</button>
           {latestFinal ? <button className="btn primary" onClick={() => setAsk('send')} data-send>{plan.sends.length ? 'Send again' : 'Send to patient'}</button> : null}
           {liveLinks.length ? <button className="btn danger" onClick={() => setAsk('revoke')} data-revoke>Revoke access</button> : null}
         </div>
@@ -464,17 +475,17 @@ export function PlanEditor({ id }: { id: number }) {
       {!locked ? <PhraseNotice problems={problems} /> : null}
       <form className="plan-form" onSubmit={(e) => e.preventDefault()}>
         <div className="panel"><h2 className="plan-title">{plan.form.title}</h2>{plan.form.subtitle ? <p className="help">{plan.form.subtitle}</p> : null}</div>
-        {plan.form.sections.map((sec) => (
-          <section className="panel plan-section" key={sec.id}>
-            {sec.heading ? <h2>{fillText(sec.heading, ctx)}</h2> : null}
+        <PlanSections form={plan.form} answers={answers} layout={layout} locked={locked} ctx={ctx}
+          onLayout={changeLayout}
+          pickLibrary={(then: (b: PickedBlock) => void) => library((_body, b) => then(b))}
+          renderSection={(sec) => <>
             {sec.items.map((it) => !isField(it.type)
               ? <div key={it.id} className={`plan-fixed ${it.type}`}>{it.type === 'callout' && it.label ? <b>{it.label}</b> : null}<p>{fillText(it.text || '', ctx)}</p><span className="help">Printed as written</span></div>
               : <FieldInput key={it.id} it={it} value={answers[it.id]} onChange={(v) => change(it.id, v)} locked={locked}
                   onLibrary={() => library((body) => { const cur = typeof latest.current[it.id] === 'string' ? String(latest.current[it.id]) : ''; change(it.id, cur ? `${cur}\n\n${body}` : body) })} />)}
             <SectionExtras list={extras[sec.id] || []} locked={locked} ctx={ctx} onChange={(l) => setExtras(sec.id, l)}
               onLibrary={() => library((body) => setExtras(sec.id, [...(extrasOf(latest.current)[sec.id] || []), body]))} />
-          </section>
-        ))}
+          </>} />
       </form>
 
       <div className="panel">
@@ -492,11 +503,11 @@ export function PlanEditor({ id }: { id: number }) {
       {ask === 'finalise' ? <Modal title="Finalise this plan?" narrow onClose={() => setAsk(null)} footer={<><button className="btn" onClick={() => setAsk(null)}>Not yet</button><button className="btn primary" disabled={busy || problems.length > 0} onClick={() => act('finalise')}>Finalise version {plan.version}</button></>}>
         {problems.length ? <PhraseNotice problems={problems} /> : <p>Finalising locks version {plan.version} and records today&apos;s date and your name. After that it can be printed and sent, and any change starts a new version.</p>}
       </Modal> : null}
-      {ask === 'template' ? <Modal title="Save as a template" narrow onClose={() => setAsk(null)} footer={<><button className="btn" onClick={() => setAsk(null)}>Cancel</button><button className="btn primary" disabled={busy || !tplName.trim()} onClick={() => act('template')} data-confirm-template>Save template</button></>}>
-        <p>Saves the wording, choices and added paragraphs on this plan as a template you can start new plans from. Dates are left out, and the patient&apos;s name and details are never part of a template. Check nothing in a typed box is about this patient only; you can edit the template afterwards on the Templates screen.</p>
+      {ask === 'template' ? <Modal title="Save as a new template" narrow onClose={() => setAsk(null)} footer={<><button className="btn" onClick={() => setAsk(null)}>Cancel</button><button className="btn primary" disabled={busy || !tplName.trim()} onClick={() => act('template')} data-confirm-template>Save template</button></>}>
+        <p>Saves the wording, choices and added paragraphs on this plan as a new template you can start new plans from, with this plan&apos;s sections (any removed or added). Dates are left out, and the patient&apos;s name and details are never part of a template. Check nothing in a typed box or an added section is about this patient only; you can edit the template afterwards on the Templates screen.</p>
         <TextInput label="Template name" value={tplName} onChange={setTplName} maxLength={80} help='For example "First visit with inhalation sedation".' />
       </Modal> : null}
-      {picking ? (blocks ? <LibraryPicker blocks={blocks} onPick={(b) => picking(b)} onClose={() => setPicking(null)} /> : <Modal title="Your library" narrow onClose={() => setPicking(null)}><p className="empty">Loading...</p></Modal>) : null}
+      {picking ? (blocks ? <LibraryPicker blocks={blocks} onPick={(body, b) => picking(body, b)} onClose={() => setPicking(null)} /> : <Modal title="Your library" narrow onClose={() => setPicking(null)}><p className="empty">Loading...</p></Modal>) : null}
       {ask === 'version' ? <Modal title="Change this plan?" narrow onClose={() => setAsk(null)} footer={<><button className="btn" onClick={() => setAsk(null)}>Cancel</button><button className="btn primary" disabled={busy} onClick={() => act('version')}>Start version {latestVersion + 1}</button></>}>
         <p>Version {plan.version} stays exactly as it is. Version {latestVersion + 1} starts as a draft copy for you to change and finalise.</p>
       </Modal> : null}

@@ -31,7 +31,7 @@
           "id": "f2",
           "label": "Paragraph",
           "type": "richtext",
-          "value": "Last updated: 25 November 2026"
+          "value": "Last updated: 7 December 2026"
         },
         {
           "id": "f3",
@@ -409,7 +409,7 @@
           "id": "f65",
           "label": "Section 14 paragraph 1",
           "type": "richtext",
-          "value": "Before your first appointment we may email you a welcome pack and a private link to an online new patient questionnaire. The link is unique to your booking, works once and stops working a week after your appointment. The questionnaire asks for health information and about your experience of dental care, so that we can plan your visit safely and make it as comfortable as possible. Answering is voluntary: you can leave any question blank and talk it through with us in person instead."
+          "value": "Before your first appointment we may email you a welcome pack and a private link to an online new patient questionnaire. You can also ask for your link on our website by entering the email address you booked with and your date of birth: the link is then emailed to that address, and the page never shows your questionnaire or booking. We may also send you a text with the address of that page, or with a short private link to your questionnaire. Each link is unique to your booking, stops working once your answers are sent, and expires a week after your appointment. The questionnaire asks for health information and about your experience of dental care, so that we can plan your visit safely and make it as comfortable as possible. Answering is voluntary: you can leave any question blank and talk it through with us in person instead."
         },
         {
           "id": "f66",

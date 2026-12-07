@@ -134,7 +134,7 @@ export const QUESTIONNAIRE_LINES = {
 
 /**
  * v1.21.0: a phone booking never saw the online terms, so its welcome email links to them and to the privacy policy.
- * NEW COPY for Lorna to approve.
+ * Approved by Lorna, 6 Dec 2026.
  */
 export const PHONE_TERMS_LINE = 'You can read our booking terms, including the deposit and cancellation policy, at {terms}. Our privacy policy is at {privacy}.'
 

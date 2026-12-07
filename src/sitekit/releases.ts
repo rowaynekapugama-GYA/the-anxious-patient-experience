@@ -30,6 +30,14 @@ const plainRows = (rows: FieldDoc[]) => rows.map((c) => ({ ...c, image: relId(c.
 
 export type Update = { id: string; describe: string; apply: (payload: Payload) => Promise<string> }
 
+/**
+ * v1.24.0: privacy policy section 14, paragraph 1, as it was published in v1.7.0 (and still is, unless the practice has
+ * changed it in the dashboard). Compared with quotes and spaces evened out.
+ */
+const S14_OLD = 'Before your first appointment we may email you a welcome pack and a private link to an online new patient questionnaire. The link is unique to your booking, works once and stops working a week after your appointment. The questionnaire asks for health information and about your experience of dental care, so that we can plan your visit safely and make it as comfortable as possible. Answering is voluntary: you can leave any question blank and talk it through with us in person instead.'
+const S14_DATE_OLD = 'Last updated: 25 November 2026'
+const evenOut = (v: unknown) => String(v ?? '').replace(/<[^>]+>/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim()
+
 /** v1.19.0: who the release's treatment plan changes are logged as. */
 const GYA_1190 = { id: 0, email: 'GYA (release v1.19.0)', role: 'admin', practiceOwner: false, canPlans: false }
 
@@ -515,6 +523,29 @@ export const UPDATES: Update[] = [
       const plans = await import('@/plans/store')
       await plans.logPlan({ by: GYA_1190.email, action: 'access given to all users', note: `${r.length} login${r.length === 1 ? '' : 's'}, at the practice owner's request (27 Nov 2026)` })
       return `given to ${r.length} login${r.length === 1 ? '' : 's'}`
+    },
+  },
+  {
+    id: 'v1.24.0-privacy-questionnaire-link',
+    describe: "Privacy policy section 14: the paragraph on asking for the questionnaire link and text messages (Lorna approved the wording, 6 Dec 2026), only if it still has the old wording",
+    async apply(payload) {
+      const doc = await pageDoc(payload, 'privacy-policy')
+      const rows = doc?.sections ?? []
+      const i = rows.findIndex((r) => (r.content ?? []).some((c) => c.fieldId === 'f65'))
+      if (!doc || i < 0) return 'no section 14 in the dashboard, left alone'
+      const row = rows[i]
+      const cur = (row.content ?? []).find((c) => c.fieldId === 'f65')
+      const fresh = partToSectionDoc(repoPage('privacy-policy').sections[0]).content
+      const want = fresh.find((f) => f.fieldId === 'f65')
+      if (!want) return 'the repository has no section 14 paragraph, left alone'
+      if (evenOut(cur?.text) === evenOut(want.text)) return 'already has the approved wording'
+      if (evenOut(cur?.text) !== evenOut(S14_OLD)) return 'section 14 has been changed in the dashboard, left alone (change it by hand if it should match)'
+      const date = fresh.find((f) => f.fieldId === 'f2')
+      // the "Last updated" line moves on too, but only if it is still the date GYA set
+      const content = (row.content ?? []).map((c) => (c.fieldId === 'f65' ? { ...c, text: want.text } : c.fieldId === 'f2' && date && evenOut(c.text) === S14_DATE_OLD ? { ...c, text: date.text } : c))
+      const sections = rows.map((r, n) => (n === i ? { ...r, content: plainRows(content) } : { ...r, content: plainRows(r.content ?? []) }))
+      await payload.update({ collection: 'pages', id: doc.id, depth: 0, overrideAccess: true, data: { sections } as never })
+      return 'applied'
     },
   },
 ]

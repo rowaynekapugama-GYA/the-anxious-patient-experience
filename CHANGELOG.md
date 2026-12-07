@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.24.0 (7 Dec 2026): add or remove sections in one patient's plan; Lorna's wording approved
+
+Update to the existing repo, on top of 1.23.0 (GitHub main `2baaa56`, tree `6ed0a5db`). From Lorna's email of
+6 Dec 2026.
+
+- **Sections in one patient's plan.** While writing a draft, Lorna can take a section out of that plan and add one,
+  without changing the form, a template or any other plan. The screen says "Changes here are for this patient's plan
+  only."
+  - **Remove from this plan** on each section. It asks first if something is typed in it. **Removed from this plan**
+    at the bottom has **Put back**, and what was typed comes back.
+  - **+ Add a section**, between sections and at the end: a section of the form the plan does not show, a paragraph
+    from the library as its own section, or a new section for this patient only (heading, text and an optional list).
+    Added sections go where she chooses and move up and down.
+  - **Locked sections** show a lock and "Every plan needs this section": the opening section, any section with a
+    required field (Recommended treatment), and Making treatment gentle while inhalation sedation is ticked. The
+    server refuses to remove them too.
+  - **Optional:** Save as a new template keeps the plan's sections. Nothing is saved as a template unless she presses
+    it.
+- **How it fits:**
+  - The plan keeps its form version plus its own sections, stored inside its encrypted content. There is no database
+    change.
+  - Finalising leaves removed sections out for good. Change this plan, Start from an earlier plan and templates carry
+    the sections.
+  - Merge fields and the wording checks work in added sections. If a plan mentions sedation anywhere, it cannot be
+    finalised without the line about its risks.
+  - The PDF, Print, the preview and the patient's link show exactly the plan's sections, in its order, with "Page 1 of
+    N".
+  - The audit log has "section removed from plan", "section put back" and "section added to plan". It names form
+    sections and library paragraphs, never a heading written for one patient.
+- **Approved wording (Lorna, 6 Dec 2026):** the questionnaire page, its link email and the phone booking line in the
+  welcome email are recorded as approved (`docs/APPROVED-WORDING-2026-12-06.md`). The signatures are approved as they
+  are.
+- **Privacy policy section 14:** the approved first paragraph (asking for the link on the website, text messages, short
+  links) is published by the build. It is applied only where the dashboard still has the old wording, and "Last
+  updated" moves to 7 December 2026 only if it still said 25 November 2026.
+- **Unchanged:** PayPal (waiting on Ram's sign-off) and the promo email (waiting on Ram, and Lorna's new photos).
+- **Checks:** `test:plans` grows from 125 to 178 checks.
+- **Docs:** `docs/HOW-TO-USE-TREATMENT-PLANS.md` has a new part, "Adding or removing a section for one patient".
+
 ## 1.23.0 (1 Dec 2026): email signatures off the website, into the dashboard and a signature pack
 
 Update to the existing repo, on top of 1.22.0 (GitHub main `001279c`, tree `4cd4960c`). GYA asked for the email

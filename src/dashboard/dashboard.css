@@ -725,3 +725,31 @@ body.pe-full .pd-main { padding-bottom: 16px; padding-top: calc(var(--pd-top) + 
 .sig-done { font-size: 14px; }
 .sig-phone summary { cursor: pointer; font-size: 14px; font-weight: 600; }
 .sig-phone pre { white-space: pre-wrap; font-family: Arial, sans-serif; font-size: 14px; background: #fafbfc; border-radius: 8px; padding: 12px; margin: 10px 0 0; }
+
+/* v1.24.0: adding or removing sections in one patient's plan */
+.plan-only-note { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--pd-line, #d9d0c3); border-radius: 10px; background: #faf8f5; font-size: 14px; }
+.plan-sec-head { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.plan-sec-head h2 { margin: 0; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.plan-sec-untitled { color: var(--pd-muted); font-style: italic; }
+.plan-lock { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--pd-muted); background: #f3efe9; border-radius: 999px; padding: 4px 10px; max-width: 100%; }
+.plan-lock-icon { flex: none; }
+.plan-add-between { display: flex; justify-content: center; margin: -6px 0 10px; }
+.plan-add-between .btn { border-style: dashed; }
+.plan-added { border-left: 3px solid #D2B490; }
+.plan-added .field { margin-bottom: 12px; }
+.plan-added-heading { font-size: 17px; font-weight: 600; }
+.plan-added-actions { margin: 0; flex-wrap: wrap; gap: 6px; }
+.plan-added-listedit { border: 0; padding: 0; margin: 0; }
+.plan-added-item { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.plan-added-item .input { flex: 1 1 auto; min-width: 0; }
+.plan-added-list { margin: 0 0 8px 18px; }
+.plan-removed li { align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.plan-add-choices { display: grid; gap: 14px; }
+.plan-add-choice { border: 1px solid var(--pd-line-2, #eee); border-radius: 10px; padding: 12px 14px; }
+.plan-add-choice h3 { margin: 0 0 4px; font-size: 15px; }
+.plan-add-choice .list-plain li { gap: 8px; }
+@media (max-width: 640px) {
+  .plan-sec-head > .btn, .plan-lock { align-self: flex-start; }
+  .plan-added-actions { width: 100%; }
+  .plan-added-actions .btn { flex: 1 1 auto; }
+}

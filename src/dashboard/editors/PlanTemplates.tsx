@@ -11,7 +11,8 @@ import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useToast } from '../ui/Toast'
 import { Modal, Notice, TextInput, TextArea } from '../ui/fields'
-import { EXTRA, extrasOf, fillText, isField, planTexts, planContext, MERGE_FIELDS, type Answers, type Extras, type FormDef, type MergeContext } from '@/plans/form'
+import { EXTRA, extrasOf, fillText, isField, planWording, planShape, MERGE_FIELDS, type Answers, type Extras, type FormDef, type MergeContext, type Layout } from '@/plans/form'
+import { TemplateShapeNote } from './PlanSections'
 import { phraseProblems } from '@/plans/phrases'
 import { call, get, msg, when, FieldInput, SectionExtras, LibraryPicker, PhraseNotice, type Block, type TemplateSummary } from './Plans'
 
@@ -51,7 +52,7 @@ export function TemplatesScreen() {
     <>
       <div className="panel" data-templates={templates.filter((x) => !x.retiredAt).length}>
         <div className="panel-head"><h2>Templates</h2><button className="btn primary" onClick={() => setNaming('')} data-new-template>New template</button></div>
-        <p className="help" style={{ marginTop: 0 }}>A template is your usual wording for a kind of plan, for example a first visit with inhalation sedation. Start a new plan from it (New plan from a booking, or the plan box on a booking) and change what is different for that patient. You can also save any plan as a template with &quot;Save as a template&quot;.</p>
+        <p className="help" style={{ marginTop: 0 }}>A template is your usual wording for a kind of plan, for example a first visit with inhalation sedation. Start a new plan from it (New plan from a booking, or the plan box on a booking) and change what is different for that patient. You can also save any plan as a template with &quot;Save as a new template&quot;.</p>
         {!templates.length ? <p className="empty">No templates yet.</p> : (
           <ul className="list-plain">{templates.map((x) => (
             <li key={x.id} data-template={x.name}>
@@ -92,7 +93,7 @@ export function TemplatesScreen() {
 /** One template: its name and wording, laid out like a plan (no patient, and no dates: those are per plan). */
 export function TemplateEditor({ id }: { id: number }) {
   const toast = useToast()
-  const [tpl, setTpl] = useState<(TemplateSummary & { form: FormDef; answers: Answers }) | null>(null)
+  const [tpl, setTpl] = useState<(TemplateSummary & { form: FormDef; answers: Answers; layout: Layout | null }) | null>(null)
   const [name, setName] = useState('')
   const [answers, setAnswers] = useState<Answers>({})
   const [blocks, setBlocks] = useState<Block[] | null>(null)
@@ -101,7 +102,7 @@ export function TemplateEditor({ id }: { id: number }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   useEffect(() => {
-    get<{ template: TemplateSummary & { form: FormDef; answers: Answers } }>(`template=${id}`).then((j) => { setTpl(j.template); setName(j.template.name); setAnswers(j.template.answers) }).catch((e) => setErr(msg(e)))
+    get<{ template: TemplateSummary & { form: FormDef; answers: Answers; layout: Layout | null } }>(`template=${id}`).then((j) => { setTpl(j.template); setName(j.template.name); setAnswers(j.template.answers) }).catch((e) => setErr(msg(e)))
   }, [id])
   const change = (k: string, v: Answers[string] | undefined) => {
     setAnswers((cur) => { const next = { ...cur }; if (v === undefined || v === '') delete next[k]; else next[k] = v; return next })
@@ -116,7 +117,10 @@ export function TemplateEditor({ id }: { id: number }) {
     try { const r = await call<{ template: TemplateSummary }>({ action: 'template', id, name, answers }); setTpl((t) => (t ? { ...t, ...r.template } : t)); setDirty(false); toast('Template saved.', 'good') } catch (e) { toast(msg(e), 'bad') } finally { setBusy(false) }
   }
   if (!tpl) return <div className="panel"><p className="empty">{err || 'Loading...'}</p></div>
-  const problems = phraseProblems(planTexts(tpl.form, answers), planContext(tpl.form, answers))
+  const w = planWording(tpl.form, answers, tpl.layout)
+  const problems = phraseProblems(w.texts, w.context, w.chosen)
+  // v1.24.0: sections this template takes out are not shown (they are not on plans started from it)
+  const out = new Set(planShape(tpl.form, tpl.layout).filter((e) => e.removed).map((e) => e.key))
   const extras = extrasOf(answers)
   const setExtras = (secId: string, l: string[]) => { const next: Extras = { ...extras, [secId]: l }; if (!l.length) delete next[secId]; change(EXTRA, Object.keys(next).length ? next : undefined) }
   return (
@@ -131,8 +135,9 @@ export function TemplateEditor({ id }: { id: number }) {
         </div>
       </div>
       <PhraseNotice problems={problems} />
+      <TemplateShapeNote form={tpl.form} layout={tpl.layout} />
       <form className="plan-form" onSubmit={(e) => e.preventDefault()}>
-        {tpl.form.sections.map((sec) => (
+        {tpl.form.sections.filter((sec) => !out.has(sec.id)).map((sec) => (
           <section className="panel plan-section" key={sec.id}>
             {sec.heading ? <h2>{fillText(sec.heading, SAMPLE)}</h2> : null}
             {sec.items.map((it) => !isField(it.type)
@@ -146,7 +151,7 @@ export function TemplateEditor({ id }: { id: number }) {
         ))}
       </form>
       {!problems.length ? null : <Notice tone="info">The template cannot be saved until the wording above is changed.</Notice>}
-      {picking ? (blocks ? <LibraryPicker blocks={blocks} onPick={(b) => picking(b)} onClose={() => setPicking(null)} /> : <Modal title="Your library" narrow onClose={() => setPicking(null)}><p className="empty">Loading...</p></Modal>) : null}
+      {picking ? (blocks ? <LibraryPicker blocks={blocks} onPick={(body) => picking(body)} onClose={() => setPicking(null)} /> : <Modal title="Your library" narrow onClose={() => setPicking(null)}><p className="empty">Loading...</p></Modal>) : null}
     </>
   )
 }

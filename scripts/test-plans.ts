@@ -58,6 +58,7 @@ async function main() {
   const core = await import('../src/booking/core')
   const store = await import('../src/plans/store')
   const form = await import('../src/plans/form')
+  const phrases = await import('../src/plans/phrases')
   const access = await import('../src/lib/access')
   const cryptoLib = await import('../src/lib/crypto')
   const { getPayload } = await import('payload')
@@ -461,6 +462,183 @@ async function main() {
     check('the audit log records views, edits, sends and downloads', ['viewed', 'edited', 'sent', 'downloaded', 'printed', 'template saved', 'paragraph saved'].every((a) => acts19.has(a)))
     await d.query(`DELETE FROM ape_plan_templates WHERE created_by LIKE 'unit-plan-%'`)
     await d.query(`DELETE FROM ape_plan_blocks WHERE created_by LIKE 'unit-plan-%'`)
+
+    // ---------------------------------------------------------- 13. v1.24.0: adding or removing sections in one patient's plan
+    {
+    const SED_OPT = 'Inhalation sedation (happy gas): a light sedation to help you feel calmer. We will talk through how it works and its risks before you decide.'
+    const FORM3 = { ...FORM, sections: [...FORM.sections,
+      { id: 'd', heading: 'Making treatment gentle', items: [{ id: 'p7', type: 'paragraph', label: 'Wording', text: 'Here is what we would recommend for you:' }, { id: 'gentle', type: 'choice', label: 'Comfort options recommended for you', multiple: true, options: ['Breaks whenever you need them', SED_OPT] }] },
+      { id: 'e', heading: 'Your next steps', items: [{ id: 'p9', type: 'paragraph', label: 'Wording', text: 'There is no deadline on this.' }, { id: 'steps', type: 'textarea', label: 'Next steps' }] },
+    ] }
+    const s3 = await post(lorna.h, { action: 'form', form: FORM3 })
+    check('v1.24.0 setup: a form with a sedation option, saved and approved by the practice owner', s3.status === 200 && !!s3.j.form.approvedAt && (await store.switches(payload)).on)
+    const V3 = s3.j.form.version
+    const formsBefore = JSON.stringify(await d.query(`SELECT version, definition, approved_at, approved_by FROM ape_plan_forms ORDER BY version`))
+    const tplA = await post(lorna.h, { action: 'template', name: 'Unit 1.24 template', answers: { steps: 'Call us when you are ready' } })
+    const tplBefore = JSON.stringify((await get(lorna.h, `template=${tplA.j.template.id}`)).j.template)
+    const tplRowsBefore = JSON.stringify(await d.query(`SELECT id, name, sealed, updated_at FROM ape_plan_templates ORDER BY id`))
+    const A = (await post(alex.h, { action: 'create', ref: REF })).j.id
+    const B = (await post(alex.h, { action: 'create', ref: TEEN })).j.id
+    const TYPED_MARK = 'UNIT-PLAN-SECTION-TEXT-5531'
+    const ADDED_MARK = 'UNIT-PLAN-ADDED-TEXT-7719'
+    const ansA = { found: 'Upper left', note: `Typed ${TYPED_MARK}`, opts: ['Headphones and music'] }
+    await post(alex.h, { action: 'save', id: A, answers: ansA })
+    await post(alex.h, { action: 'save', id: B, answers: { found: 'Lower right' } })
+    const bBefore = JSON.stringify((await d.query(`SELECT sealed, updated_at FROM ape_plans WHERE id = $1`, [B]))[0])
+    let pa = (await get(alex.h, `id=${A}`)).j.plan
+    check('v1.24.0: a new plan is the whole form until a section is changed', pa.layout === null && pa.formVersion === V3)
+
+    // remove, and nothing else changes
+    const rm = await post(alex.h, { action: 'save', id: A, answers: ansA, layout: { removed: ['c'], added: [], order: [] } })
+    pa = (await get(alex.h, `id=${A}`)).j.plan
+    check('remove a section from one plan', rm.status === 200 && JSON.stringify(pa.layout.removed) === '["c"]')
+    check('removing it leaves the form exactly as it was', formsBefore === JSON.stringify(await d.query(`SELECT version, definition, approved_at, approved_by FROM ape_plan_forms ORDER BY version`)))
+    check('removing it leaves every template exactly as it was', tplRowsBefore === JSON.stringify(await d.query(`SELECT id, name, sealed, updated_at FROM ape_plan_templates ORDER BY id`)) && tplBefore === JSON.stringify((await get(lorna.h, `template=${tplA.j.template.id}`)).j.template))
+    check('removing it leaves another patient\'s plan exactly as it was', bBefore === JSON.stringify((await d.query(`SELECT sealed, updated_at FROM ape_plans WHERE id = $1`, [B]))[0]) && (await get(alex.h, `id=${B}`)).j.plan.layout === null)
+    check('while it is a draft, what was typed in the removed section is kept', pa.answers.note === `Typed ${TYPED_MARK}`)
+    const prevA = textOf(Buffer.from(await (await pdf(alex.h, `id=${A}&preview=1`)).arrayBuffer()))
+    if (prevA !== null) check('the draft preview leaves the removed section out, with what was typed in it', !/^\s*Comfort\s*$/m.test(prevA) && !prevA.includes(TYPED_MARK) && /What we discussed/.test(prevA) && /Your next steps/.test(prevA))
+    await post(alex.h, { action: 'save', id: A, answers: ansA, layout: { removed: [], added: [], order: pa.layout.order } })
+    pa = (await get(alex.h, `id=${A}`)).j.plan
+    const prevA2 = textOf(Buffer.from(await (await pdf(alex.h, `id=${A}&preview=1`)).arrayBuffer()))
+    check('Put back: the section and what was typed in it come back', pa.layout === null && pa.answers.note === `Typed ${TYPED_MARK}` && (prevA2 === null || (prevA2.includes(TYPED_MARK) && /^\s*Comfort\s*$/m.test(prevA2))))
+
+    // locked sections
+    const lk1 = await post(alex.h, { action: 'save', id: A, answers: ansA, layout: { removed: ['a'], added: [], order: [] } })
+    const lk2 = await post(alex.h, { action: 'save', id: A, answers: ansA, layout: { removed: ['b'], added: [], order: [] } })
+    check('the first section cannot be removed (the server refuses)', lk1.status === 400 && lk1.j.error === 'locked' && /stays in every plan/.test(lk1.j.message))
+    check('a section with a required field cannot be removed', lk2.status === 400 && lk2.j.error === 'locked' && /required/.test(lk2.j.message))
+    const ansSed = { ...ansA, gentle: [SED_OPT] }
+    const lk3 = await post(alex.h, { action: 'save', id: A, answers: ansSed, layout: { removed: ['d'], added: [], order: [] } })
+    check('the section with the sedation risks wording cannot be removed while that option is ticked', lk3.status === 400 && lk3.j.error === 'locked' && /sedation/.test(lk3.j.message))
+    check('the lock reasons, in the shared rules', form.lockReason(FORM3 as any, 'a') === 'it opens the plan' && /required/.test(form.lockReason(FORM3 as any, 'b') || '') && form.lockReason(FORM3 as any, 'c') === null && form.lockReason(FORM3 as any, 'd') === null && /sedation/.test(form.lockReason(FORM3 as any, 'd', { gentle: [SED_OPT] }) || ''))
+    check('a locked section slipped into a saved layout is put back by the server', JSON.stringify(form.cleanLayout(FORM3 as any, { removed: ['a', 'b', 'c'] })?.removed) === '["c"]')
+    check('nothing changed after the refused saves', (await get(alex.h, `id=${A}`)).j.plan.layout === null)
+    const unt = await post(alex.h, { action: 'save', id: A, answers: ansA, layout: { removed: ['d'], added: [], order: [] } })
+    check('with the option unticked, that section can be removed', unt.status === 200)
+
+    // add: from the form, from the library, a new one; reorder; remove an added one
+    const blk = await post(alex.h, { action: 'block', name: 'Looking after your teeth', body: 'Brush twice a day, {first_name}.' })
+    const L1 = { removed: ['c'], added: [
+      { id: 'added_1', from: 'library', blockId: blk.j.block.id, heading: 'Looking after your teeth', text: blk.j.block.body },
+      { id: 'added_2', from: 'new', heading: 'Just for {first_name}', text: `Before your visit on {appointment_date}. ${ADDED_MARK}`, list: ['Bring your glasses', 'Have breakfast first'] },
+    ], order: ['a', 'added_2', 'b', 'c', 'd', 'e', 'added_1'] }
+    const ad = await post(alex.h, { action: 'save', id: A, answers: ansA, layout: L1 })
+    pa = (await get(alex.h, `id=${A}`)).j.plan
+    const vis = (p: any) => form.planShape(p.form, p.layout).filter((e) => !e.removed).map((e) => e.key).join(',')
+    check('add a section from the form (d is back), from the library and a new one, where she chose', ad.status === 200 && vis(pa) === 'a,added_2,b,d,e,added_1', vis(pa))
+    check('the form\'s own sections always keep the form\'s order, even if a saved order swaps them', JSON.stringify(form.cleanLayout(FORM3 as any, { removed: ['c'], added: [{ id: 'added_1', from: 'new', heading: 'X', text: '' }], order: ['b', 'a', 'added_1', 'e', 'd', 'c'] })!.order) === '["a","b","added_1","c","d","e"]')
+    const L2 = { ...pa.layout, order: pa.layout.order.filter((k: string) => k !== 'added_1') }
+    L2.order.splice(L2.order.indexOf('e'), 0, 'added_1')
+    await post(alex.h, { action: 'save', id: A, answers: ansA, layout: L2 })
+    pa = (await get(alex.h, `id=${A}`)).j.plan
+    check('an added section moves up', vis(pa) === 'a,added_2,b,d,added_1,e', vis(pa))
+    const L3 = { ...pa.layout, added: pa.layout.added.map((x: any) => (x.id === 'added_1' ? { ...x, removed: true } : x)) }
+    await post(alex.h, { action: 'save', id: A, answers: ansA, layout: L3 })
+    pa = (await get(alex.h, `id=${A}`)).j.plan
+    const prevA3 = textOf(Buffer.from(await (await pdf(alex.h, `id=${A}&preview=1`)).arrayBuffer()))
+    check('an added section can be removed again (and put back)', vis(pa) === 'a,added_2,b,d,e' && pa.layout.added.find((x: any) => x.id === 'added_1').removed === true && (prevA3 === null || !/Looking after your teeth/.test(prevA3)))
+    await post(alex.h, { action: 'save', id: A, answers: ansA, layout: { ...pa.layout, added: pa.layout.added.map((x: any) => ({ ...x, removed: false })) } })
+    pa = (await get(alex.h, `id=${A}`)).j.plan
+    check('put back: the added section is back where it was', vis(pa) === 'a,added_2,b,d,added_1,e', vis(pa))
+    const keep = await post(alex.h, { action: 'save', id: A, answers: { ...ansA, steps: 'Ring us' } })
+    check('an editor that does not send the sections (before v1.24.0) leaves them as they were', keep.status === 200 && vis((await get(alex.h, `id=${A}`)).j.plan) === 'a,added_2,b,d,added_1,e')
+    const many = form.cleanLayout(FORM3 as any, { added: Array.from({ length: 15 }, (_, n) => ({ id: `added_${n + 1}`, from: 'new', heading: `S${n}`, text: 'x' })) })
+    check('at most 12 added sections, and made-up section ids are dropped', many!.added.length === 12 && !form.cleanLayout(FORM3 as any, { removed: ['zz'], added: [], order: ['zz'] }))
+
+    // merge fields, wording checks
+    const prevA4 = textOf(Buffer.from(await (await pdf(alex.h, `id=${A}&preview=1`)).arrayBuffer()))
+    if (prevA4 !== null) check('merge fields work in added sections (heading, text and the library paragraph)', /Just for Zelda/.test(prevA4) && /Brush twice a day, Zelda\./.test(prevA4) && /Before your visit on \d{1,2} \w+ \d{4}\./.test(prevA4) && /Bring your glasses/.test(prevA4))
+    const withBad = { ...pa.layout, added: pa.layout.added.map((x: any) => (x.id === 'added_2' ? { ...x, text: `${x.text} It will be ${BAD}.` } : x)) }
+    await post(alex.h, { action: 'save', id: A, answers: ansA, layout: withBad })
+    const fb = await post(alex.h, { action: 'finalise', id: A })
+    check('an AHPRA phrase in an added section blocks finalising', fb.status === 400 && fb.j.error === 'wording' && /added section/.test(fb.j.message))
+    const withSed = { ...pa.layout, added: pa.layout.added.map((x: any) => (x.id === 'added_2' ? { ...x, text: `${x.text} We can use happy gas on the day.` } : x)) }
+    await post(alex.h, { action: 'save', id: A, answers: ansA, layout: withSed })
+    check('sedation mentioned with the risks wording not on the plan blocks finalising', (await post(alex.h, { action: 'finalise', id: A })).j.error === 'wording')
+    await post(alex.h, { action: 'save', id: A, answers: ansSed, layout: withSed })
+    const okSed = form.planWording(FORM3 as any, ansSed as any, form.cleanLayout(FORM3 as any, withSed))
+    check('with the happy gas option (and its risks line) ticked, the same wording is fine', phrases.phraseProblems(okSed.texts, okSed.context, okSed.chosen).length === 0)
+    check('a ticked option that names sedation needs the risks line on the plan', phrases.phraseProblems([], 'Comfort: happy gas', [{ where: 'Comfort (ticked)', text: 'Happy gas' }]).length === 1 && phrases.phraseProblems([], 'Happy gas. We will talk through how it works and its risks.', [{ where: 'Comfort (ticked)', text: 'Happy gas' }]).length === 0)
+    const LF = JSON.parse((await import('node:fs')).readFileSync('content/plans/lornas-treatment-plan-form.json', 'utf8'))
+    const lSed = LF.sections.find((x: any) => x.id === 'gentle').items.find((x: any) => x.id === 'comfort_options').options.find((o: string) => /happy gas/.test(o))
+    const lw = form.planWording(LF, { recommended: [{ where: 'Upper left', what: 'Small filling' }] } as any, form.cleanLayout(LF, { removed: ['gentle', 'stage'] }))
+    check('Lorna\'s form: locked are the opening, What we discussed (required), and Making treatment gentle only while happy gas is ticked', LF.sections.filter((x: any) => form.lockReason(LF, x.id)).map((x: any) => x.id).join(',') === 'dear,discussed' && /sedation/.test(form.lockReason(LF, 'gentle', { comfort_options: [lSed] }) || ''))
+    check('Lorna\'s form: a plan without happy gas, with sections removed, passes the wording check', phrases.phraseProblems(lw.texts, lw.context, lw.chosen).length === 0)
+    check('the form\'s own approved wording (an invitation to discuss sedation options) does not block a plan', phrases.phraseProblems([], 'If you would like to discuss sedation options further, we are happy to chat.', []).length === 0)
+    const noHead = { ...withSed, added: [...withSed.added, { id: 'added_3', from: 'new', heading: '', text: 'Text without a heading' }] }
+    await post(alex.h, { action: 'save', id: A, answers: ansSed, layout: noHead })
+    check('an added section needs a heading before finalising', (await post(alex.h, { action: 'finalise', id: A })).j.error === 'heading')
+    await post(alex.h, { action: 'save', id: A, answers: ansA, layout: { ...pa.layout, removed: ['c'], added: [...pa.layout.added, { id: 'added_3', from: 'new', heading: 'Taken out again', text: 'x', removed: true }] } })
+
+    // finalise
+    const fin = await post(alex.h, { action: 'finalise', id: A })
+    pa = (await get(alex.h, `id=${A}`)).j.plan
+    check('finalise: removed sections are left out for good, with what was typed in them, and added ones taken out again are dropped', fin.status === 200 && pa.status === 'final' && pa.answers.note === undefined && !pa.layout.added.some((x: any) => x.id === 'added_3') && vis(pa) === 'a,added_2,b,d,added_1,e', vis(pa))
+    const sealedA = (await d.query(`SELECT sealed FROM ape_plans WHERE id = $1`, [A]))[0].sealed as string
+    check('added headings and text are encrypted at rest', !sealedA.includes(ADDED_MARK) && !sealedA.includes('Just for') && !sealedA.includes('Bring your glasses') && !sealedA.includes('Looking after'))
+    check('kept for the same time as any plan for that booking', String((await d.query(`SELECT retain_until FROM ape_plans WHERE id = $1`, [A]))[0].retain_until) === String((await d.query(`SELECT retain_until FROM ape_plans WHERE id = $1`, [P12]))[0].retain_until))
+    const order = (t: string, words: string[]) => words.map((w) => t.indexOf(w)).every((x, n, a) => x >= 0 && (n === 0 || x > a[n - 1]))
+    const pages = (t: string) => { const m = [...t.matchAll(/Page (\d+) of (\d+)/g)]; const n = m.length; return n > 0 && m.every((x, i) => Number(x[1]) === i + 1 && Number(x[2]) === n) }
+    const HEADS = ['Dear Zelda', 'Just for Zelda', 'What we discussed', 'Making treatment gentle', 'Looking after your teeth', 'Your next steps']
+    const dlA = textOf(Buffer.from(await (await pdf(alex.h, `id=${A}`)).arrayBuffer()))
+    const prA = textOf(Buffer.from(await (await pdf(alex.h, `id=${A}&print=1`)).arrayBuffer()))
+    if (dlA !== null && prA !== null) {
+      check('the downloaded PDF shows exactly the plan\'s sections, in its order', order(dlA, HEADS) && !/^\s*Comfort\s*$/m.test(dlA) && !dlA.includes('Taken out again') && !dlA.includes(TYPED_MARK), HEADS.map((w) => dlA.indexOf(w)).join(','))
+      check('Print shows the same', order(prA, HEADS) && !/^\s*Comfort\s*$/m.test(prA))
+      check('"Page 1 of N" numbering is right on every page, with no empty headings', pages(dlA) && pages(prA) && !/Untitled/.test(dlA))
+    }
+    const sendA = await post(alex.h, { action: 'send', planNo: pa.planNo, to: PATIENT.email, confirm: true })
+    const mA = sent[sent.length - 1]
+    const tkA = /\/plan\/([A-Za-z0-9_-]{30,60})\//.exec(mA.text)?.[1] || ''
+    const linkA = await open(tkA, { d: '14', m: '3', y: '1990' }, '10.0.8.1')
+    const linkTx = textOf(Buffer.from(await linkA.arrayBuffer()))
+    check('the secure link shows the same sections in the same order', sendA.status === 200 && linkA.status === 200 && (linkTx === null || (order(linkTx, HEADS) && !/^\s*Comfort\s*$/m.test(linkTx) && pages(linkTx))))
+    check('the patient email has nothing from the added sections', !`${mA.subject}${mA.text}${mA.html}`.includes(ADDED_MARK) && !/Just for|glasses/.test(`${mA.text}${mA.html}`))
+
+    // the audit log
+    const logA = await d.query(`SELECT action, note FROM ape_plan_log WHERE plan_no = $1 ORDER BY id`, [pa.planNo])
+    const acts = logA.map((x) => x.action)
+    check('the audit log records sections removed, put back and added', ['section removed from plan', 'section put back', 'section added to plan'].every((a) => acts.includes(a)))
+    check('the log names form sections and library paragraphs by their own names', logA.some((x) => x.action === 'section removed from plan' && x.note === '"Comfort" (from the form)') && logA.some((x) => x.action === 'section added to plan' && x.note === '"Looking after your teeth" (from the paragraph library)') && logA.some((x) => x.action === 'section added to plan' && x.note === 'a new section for this patient only'))
+    const allLog = JSON.stringify(await d.query(`SELECT * FROM ape_plan_log`))
+    check('nothing typed for the patient reaches the audit log or the server log', !allLog.includes(TYPED_MARK) && !allLog.includes(ADDED_MARK) && !allLog.includes('Just for') && !logged.some((l) => l.includes(TYPED_MARK) || l.includes(ADDED_MARK) || l.includes('Just for')))
+
+    // versions, starting from it, templates
+    const v1Sealed = sealedA
+    const v2 = await post(alex.h, { action: 'version', id: A })
+    const p2 = (await get(alex.h, `id=${v2.j.id}`)).j.plan
+    check('Change this plan: version 2 carries the same sections', v2.status === 200 && p2.version === 2 && vis(p2) === vis(pa) && JSON.stringify(p2.layout) === JSON.stringify(pa.layout))
+    await post(alex.h, { action: 'save', id: v2.j.id, answers: p2.answers, layout: { ...p2.layout, removed: ['c', 'e'] } })
+    check('changing version 2 leaves version 1 exactly as it was', v1Sealed === (await d.query(`SELECT sealed FROM ape_plans WHERE id = $1`, [A]))[0].sealed && vis((await get(alex.h, `id=${A}`)).j.plan) === 'a,added_2,b,d,added_1,e')
+    const fromA = await post(alex.h, { action: 'create', ref: NODOB, fromPlanId: A })
+    const pf = (await get(alex.h, `id=${fromA.j.id}`)).j.plan
+    const a2 = pf.layout.added.find((x: any) => x.from === 'new')
+    check('start from that plan: the same sections; a section written for that patient keeps its heading, not its text', vis(pf) === 'a,added_2,b,d,added_1,e' && a2.heading === 'Just for {first_name}' && a2.text === '' && (a2.list || []).length === 0 && pf.layout.added.find((x: any) => x.from === 'library').text === 'Brush twice a day, {first_name}.' && !pf.answers.found)
+    const tfp = await post(alex.h, { action: 'templateFromPlan', id: A, name: 'Unit 1.24 from a plan' })
+    const tget = (await get(alex.h, `template=${tfp.j.template.id}`)).j.template
+    check('Save as a new template keeps this plan\'s sections', tfp.status === 200 && JSON.stringify(tget.layout.removed) === '["c"]' && tget.layout.added.length === 2)
+    const fromT = await post(alex.h, { action: 'create', ref: NODOB, templateId: tfp.j.template.id })
+    const pt2 = (await get(alex.h, `id=${fromT.j.id}`)).j.plan
+    check('a plan started from that template has the same sections (with the template\'s wording)', vis(pt2) === 'a,added_2,b,d,added_1,e' && /Before your visit/.test(pt2.layout.added.find((x: any) => x.id === 'added_2').text))
+    await post(lorna.h, { action: 'template', id: tfp.j.template.id, name: 'Unit 1.24 from a plan, renamed', answers: tget.answers })
+    check('a template changed on the Templates screen keeps its sections', JSON.stringify((await get(alex.h, `template=${tfp.j.template.id}`)).j.template.layout) === JSON.stringify(tget.layout))
+    check('the plain template made earlier is still the whole form', (await get(lorna.h, `template=${tplA.j.template.id}`)).j.template.layout === null)
+
+    // older plans, and a rollback
+    const old12 = await store.contentFor(P12)
+    const f12 = await store.formVersion(plan12.formVersion)
+    check('a plan written before this release opens and prints exactly as before (the whole form, its answers)', JSON.stringify(old12.form) === JSON.stringify(f12!.form) && JSON.stringify(old12.answers) === JSON.stringify(plan12.answers))
+    const bTx = textOf(Buffer.from(await (await pdf(alex.h, `id=${B}&preview=1`)).arrayBuffer()))
+    if (bTx !== null) check('a plan with no changes prints every section of the form', ['Dear Zelda', 'What we discussed', 'Comfort', 'Making treatment gentle', 'Your next steps'].every((h) => bTx.includes(h)) && pages(bTx))
+    // what v1.23.0 does with a plan edited here: it reads { identity, answers } and ignores the rest
+    const raw = JSON.parse(cryptoLib.unseal(JSON.parse(sealedA), cryptoLib.planKey()!)) as any
+    const oldSave = { ...raw, answers: form.cleanAnswers(FORM3 as any, raw.answers) }
+    check('rollback: the previous release can open it (its answers fit the whole form) and a draft it saves keeps the sections', JSON.stringify(form.cleanAnswers(FORM3 as any, raw.answers)) === JSON.stringify(raw.answers) && JSON.stringify(oldSave.layout) === JSON.stringify(raw.layout) && !!raw.layout)
+    await d.query(`DELETE FROM ape_plan_templates WHERE created_by LIKE 'unit-plan-%'`)
+    await d.query(`DELETE FROM ape_plan_blocks WHERE created_by LIKE 'unit-plan-%'`)
+
+    }
 
     // ---------------------------------------------------------- 11. the tables set up twice
     const shape = async () => JSON.stringify(await d.query(`SELECT table_name, column_name, data_type, column_default FROM information_schema.columns WHERE table_name LIKE 'ape_plan%' ORDER BY 1, 2`))

@@ -273,7 +273,7 @@ switch.
   sends no referrer (checked by `npm run qa:gtm`), retention 7 years after the appointment or until 25, an
   administrator-only delete. Tables `ape_plans`, `ape_plan_forms`, `ape_plan_links`, `ape_plan_sends`, `ape_plan_log`
   are created on first use (IF NOT EXISTS); the one migration adds `users.can_treatment_plans`.
-- `npm run test:plans` (90 checks).
+- `npm run test:plans` (178 checks from v1.24.0).
 - **v1.18.1:** Lorna's form (`content/plans/lornas-treatment-plan-form.json`, with GYA's suggested wording), privacy
   policy section 15 "Your treatment plan" and the patient email privacy line are copied into the dashboard by the build
   (`src/sitekit/releases.ts`, each only once and only over the placeholder or standard wording). The form still needs
@@ -300,6 +300,27 @@ switch.
     sedation needs the line about talking through how it works and its risks somewhere on the plan.
   - The audit log shows the person's name and the patient's name. AI drafting is not built: see
     `docs/AI-PLAN-DRAFTING-OPTIONS.md`.
+- **v1.24.0 (Lorna, 6 Dec 2026): add or remove sections in one patient's plan**, without changing the form, a
+  template or any other plan.
+  - On a draft: **Remove from this plan** on each section (asks first if something is typed in it), **Removed from this
+    plan** with **Put back** (what was typed comes back), and **+ Add a section** between sections and at the end: a
+    section of the form the plan does not show, a library paragraph as its own section, or a new section for this
+    patient only (heading, text, optional list). Added sections move up and down; the form's sections keep the form's
+    order. The screen says "Changes here are for this patient's plan only."
+  - **Locked sections** (`lockReason` in `src/plans/form.ts`): the first section (it opens the plan), any section with
+    a required field, and a section holding the sedation risks wording while it is on the plan (a fixed paragraph, or a
+    ticked option such as inhalation sedation). The server refuses to remove them. If a plan mentions sedation
+    anywhere, it cannot be finalised without the risks line on it.
+  - **Stored** with the plan's own encrypted content as its layout (`removed`, `added`, `order`). No table or column:
+    nothing new in the database, and a plan without a layout is the whole form, as before. Finalising leaves removed
+    sections out for good (with anything typed in them). Change this plan, Start from an earlier plan and Save as a new
+    template carry the sections; from an earlier plan, a section written for that patient keeps its heading only.
+  - The PDF, Print, the draft preview, the patient's link and the email attachment all read the plan's own sections
+    (`contentFor` and `effectiveForm`), with the same "Page 1 of N".
+  - **Audit log:** "section removed from plan", "section put back", "section added to plan". Form sections and library
+    paragraphs are named; a section written for one patient is not (its heading may be about them).
+  - **Rollback:** v1.23.0 reads only the identity and the answers, so it opens every plan, shows the whole form and
+    ignores the added sections. A draft it saves keeps the layout. See the v1.24.0 report.
 
 ## Formatted team, GYA and login emails (v1.17.0)
 

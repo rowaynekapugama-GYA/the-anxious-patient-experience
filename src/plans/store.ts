@@ -19,7 +19,7 @@ import { db, type Db } from '@/booking/core'
 import { seal, unseal, newToken, hashToken, planKey, planKeyReady, type Sealed } from '@/lib/crypto'
 import { emailConfigured } from '@/lib/email'
 import { retainUntil, fullName } from '@/booking/patient'
-import { PLACEHOLDER_FORM, cleanForm, cleanAnswers, missingRequired, reuseAnswers, planTexts, planContext, isField, type Answers, type FormDef } from './form'
+import { PLACEHOLDER_FORM, cleanForm, cleanAnswers, missingRequired, reuseAnswers, isField, cleanLayout, lockReason, effectiveForm, effectiveAnswers, planWording, reuseLayout, settleLayout, type Answers, type FormDef, type Layout } from './form'
 import { phraseProblems, phraseMessage } from './phrases'
 
 export type SendMode = 'link' | 'password' | 'attachment'
@@ -159,7 +159,8 @@ async function need(): Promise<Db> {
 // ---------------------------------------------------------------- encryption
 
 type Identity = { name: string; firstName: string; dob: string | null; ref: string; appointmentAt: string | null }
-type Content = { identity: Identity; answers: Answers }
+/** v1.24.0: layout is this plan's own sections (removed and added), encrypted with the rest; absent on a plan that is the whole form */
+type Content = { identity: Identity; answers: Answers; layout?: Layout }
 
 function sealContent(c: Content): string {
   const key = planKey()
@@ -177,6 +178,7 @@ function openContent(sealed: string): Content {
 export type LogAction = 'created' | 'edited' | 'finalised' | 'new version' | 'viewed' | 'printed' | 'downloaded' | 'sent' | 'send failed' | 'revoked'
   | 'deleted' | 'denied' | 'patient opened' | 'patient date of birth wrong' | 'form saved' | 'form approved' | 'settings changed'
   | 'template saved' | 'template retired' | 'template restored' | 'paragraph saved' | 'paragraph retired' | 'paragraph restored' | 'access given to all users'
+  | 'section removed from plan' | 'section put back' | 'section added to plan'
 
 /** One line per action: who, when, which plan and version. Never any content. Repeated edits by one person within 10 minutes are counted on one line. */
 export async function logPlan(e: { by: string; action: LogAction; planNo?: number | null; version?: number | null; ref?: string; note?: string }): Promise<void> {
@@ -374,6 +376,8 @@ export type SendInfo = { at: string; by: string; to: string; method: string; ver
 export type PlanFull = {
   id: number; planNo: number; version: number; status: 'draft' | 'final'; bookingRef: string; formVersion: number; form: FormDef
   identity: Identity; answers: Answers; createdAt: string; createdBy: string; updatedAt: string; updatedBy: string
+  /** v1.24.0: this plan's own sections (removed and added), or null when it is the whole form */
+  layout: Layout | null
   finalisedAt: string | null; finalisedBy: string; retainUntil: string | null
   versions: PlanVersionInfo[]; links: LinkInfo[]; sends: SendInfo[]; patientEmail: string; bookingHasDob: boolean
 }
@@ -423,19 +427,25 @@ export async function createPlan(u: PlanUser, ref: string, o: { templateId?: num
   const form = await currentForm(d)
   const identity = identityOf(b)
   let answers: Answers = {}
+  let layout: Layout | undefined
   let note = `form version ${form.version}`
   if (o.templateId) {
     const tp = await getTemplate(o.templateId)
     if (tp.retiredAt) throw new PlanError(409, 'retired')
     answers = reuseAnswers(form.form, tp.answers, 'template')
+    layout = reuseLayout(form.form, tp.layout, 'template')
     note += `, from template "${tp.name}"`
   } else if (o.fromPlanId) {
     const prev = await row(d, o.fromPlanId)
-    answers = reuseAnswers(form.form, openContent(prev.sealed).answers, 'previous')
+    const pc = openContent(prev.sealed)
+    answers = reuseAnswers(form.form, pc.answers, 'previous')
+    // v1.24.0: the same sections as that plan (a section written for that patient keeps its heading, not its text)
+    layout = reuseLayout(form.form, pc.layout, 'previous')
     note += `, started from plan ${prev.plan_no} version ${prev.version} (patient details cleared)`
   }
+  if (layout) note += `, ${layoutNote(layout)}`
   const r = await d.query(`INSERT INTO ape_plans (plan_no, version, booking_ref, form_version, status, sealed, created_by, updated_by, retain_until)
-    VALUES (nextval('ape_plan_no_seq'), 1, $1, $2, 'draft', $3, $4, $4, $5) RETURNING id, plan_no`, [b.ref, form.version, sealContent({ identity, answers }), u.email, retain(identity)])
+    VALUES (nextval('ape_plan_no_seq'), 1, $1, $2, 'draft', $3, $4, $4, $5) RETURNING id, plan_no`, [b.ref, form.version, sealContent({ identity, answers, ...(layout ? { layout } : {}) }), u.email, retain(identity)])
   await logPlan({ by: u.email, action: 'created', planNo: r[0].plan_no, version: 1, ref: b.ref, note })
   return Number(r[0].id)
 }
@@ -481,7 +491,7 @@ export async function openPlan(u: PlanUser, id: number, o: { log?: boolean } = {
   }
   return {
     id: p.id, planNo: p.plan_no, version: p.version, status: p.status, bookingRef: p.booking_ref, formVersion: p.form_version, form: f!.form,
-    identity: c.identity, answers: c.answers, createdAt: new Date(p.created_at).toISOString(), createdBy: p.created_by, updatedAt: new Date(p.updated_at).toISOString(), updatedBy: p.updated_by,
+    identity: c.identity, answers: c.answers, layout: (c.layout && cleanLayout(f!.form, c.layout)) || null, createdAt: new Date(p.created_at).toISOString(), createdBy: p.created_by, updatedAt: new Date(p.updated_at).toISOString(), updatedBy: p.updated_by,
     finalisedAt: p.finalised_at ? new Date(p.finalised_at).toISOString() : null, finalisedBy: p.finalised_by, retainUntil: p.retain_until ? isoDay(p.retain_until) : null,
     versions: versions.map((v) => ({ id: v.id, version: v.version, status: v.status, finalisedAt: v.finalised_at ? new Date(v.finalised_at).toISOString() : null, finalisedBy: v.finalised_by, createdAt: new Date(v.created_at).toISOString(), createdBy: v.created_by })),
     links: links.map((l) => ({ id: l.id, version: l.version, createdAt: new Date(l.created_at).toISOString(), createdBy: l.created_by, expiresAt: new Date(l.expires_at).toISOString(), revokedAt: l.revoked_at ? new Date(l.revoked_at).toISOString() : null, openedAt: l.opened_at ? new Date(l.opened_at).toISOString() : null, openCount: Number(l.open_count) || 0, live: !l.revoked_at && new Date(l.expires_at).getTime() > Date.now() })),
@@ -490,18 +500,67 @@ export async function openPlan(u: PlanUser, id: number, o: { log?: boolean } = {
   }
 }
 
-/** Save the answers on a draft (the editor saves as she goes). A finalised plan is never changed in place. */
-export async function saveDraft(u: PlanUser, id: number, raw: unknown): Promise<{ updatedAt: string }> {
+/**
+ * Save the answers on a draft (the editor saves as she goes). A finalised plan is never changed in place.
+ * v1.24.0: with the plan's own sections (rawLayout). Left out (an editor from before v1.24.0), the sections stay as
+ * they were. A section that stays in every plan cannot be taken out (see lockReason in ./form).
+ */
+export async function saveDraft(u: PlanUser, id: number, raw: unknown, rawLayout?: unknown): Promise<{ updatedAt: string }> {
   const d = await need()
   const p = await row(d, id)
   if (p.status !== 'draft') throw new PlanError(409, 'final')
   const f = await formVersion(p.form_version)
+  const form = f!.form
   const c = openContent(p.sealed)
-  const answers = cleanAnswers(f!.form, raw)
-  const r = await d.query(`UPDATE ape_plans SET sealed = $2, updated_at = now(), updated_by = $3 WHERE id = $1 AND status = 'draft' RETURNING updated_at`, [id, sealContent({ ...c, answers }), u.email])
+  const answers = cleanAnswers(form, raw)
+  const prev = c.layout ? cleanLayout(form, c.layout) : undefined
+  let layout = prev
+  if (rawLayout !== undefined) {
+    const want = (rawLayout && typeof rawLayout === 'object' ? rawLayout : {}) as Record<string, unknown>
+    for (const sid of (Array.isArray(want.removed) ? want.removed : []).map(String)) {
+      if (prev?.removed.includes(sid)) continue
+      const why = lockReason(form, sid, answers)
+      if (why) throw new PlanError(400, 'locked', `"${form.sections.find((x) => x.id === sid)?.heading || 'That section'}" stays in every plan: ${why}.`)
+    }
+    layout = cleanLayout(form, want)
+  }
+  const next: Content = { identity: c.identity, answers, ...(layout ? { layout } : {}) }
+  const r = await d.query(`UPDATE ape_plans SET sealed = $2, updated_at = now(), updated_by = $3 WHERE id = $1 AND status = 'draft' RETURNING updated_at`, [id, sealContent(next), u.email])
   if (!r[0]) throw new PlanError(409, 'final')
   await logPlan({ by: u.email, action: 'edited', planNo: p.plan_no, version: p.version, ref: p.booking_ref })
+  if (rawLayout !== undefined) await logLayout(d, u, p, form, prev, layout)
   return { updatedAt: new Date(r[0].updated_at).toISOString() }
+}
+
+/** v1.24.0: one line for a plan's own sections, for the log ("2 sections taken out, 1 added"). No headings typed for the patient. */
+const layoutNote = (l: Layout) => {
+  const out = l.removed.length ? `${l.removed.length} section${l.removed.length === 1 ? '' : 's'} of the form taken out` : ''
+  const add = l.added.filter((a) => !a.removed).length
+  return [out, add ? `${add} section${add === 1 ? '' : 's'} added` : ''].filter(Boolean).join(', ') || 'the whole form'
+}
+/**
+ * v1.24.0: the audit log for sections taken out, put back and added. A form section is named by its heading on the
+ * form, and a library paragraph by its name in the library (both the practice's own wording). A section written for
+ * one patient is never named: its heading may be about that patient.
+ */
+async function logLayout(d: Db, u: PlanUser, p: Record<string, any>, form: FormDef, prev: Layout | undefined, next: Layout | undefined): Promise<void> {
+  const was = prev || { removed: [], added: [], order: [] }
+  const now = next || { removed: [], added: [], order: [] }
+  const base = { by: u.email, planNo: p.plan_no, version: p.version, ref: p.booking_ref }
+  const heading = (sid: string) => `"${form.sections.find((x) => x.id === sid)?.heading || 'a section'}" (from the form)`
+  const blockNames = new Map<number, string>()
+  const ids = [...now.added, ...was.added].map((a) => a.blockId).filter((x): x is number => !!x)
+  if (ids.length) for (const b of await d.query(`SELECT id, name FROM ape_plan_blocks WHERE id = ANY($1::int[])`, [ids])) blockNames.set(Number(b.id), String(b.name))
+  const named = (a: { from: string; blockId?: number }) => (a.from === 'library' ? `"${(a.blockId && blockNames.get(a.blockId)) || 'a paragraph'}" (from the paragraph library)` : 'a new section for this patient only')
+  for (const sid of now.removed) if (!was.removed.includes(sid)) await logPlan({ ...base, action: 'section removed from plan', note: heading(sid) })
+  for (const sid of was.removed) if (!now.removed.includes(sid)) await logPlan({ ...base, action: 'section put back', note: heading(sid) })
+  for (const a of now.added) {
+    const before = was.added.find((x) => x.id === a.id)
+    if (!before) await logPlan({ ...base, action: 'section added to plan', note: named(a) })
+    else if (!before.removed && a.removed) await logPlan({ ...base, action: 'section removed from plan', note: named(a) })
+    else if (before.removed && !a.removed) await logPlan({ ...base, action: 'section put back', note: named(a) })
+  }
+  for (const a of was.added) if (!now.added.some((x) => x.id === a.id)) await logPlan({ ...base, action: 'section removed from plan', note: `${named(a)}, deleted` })
 }
 
 /** Finalise: lock it, with the date and who. Only a finalised plan can be printed or sent. */
@@ -511,12 +570,19 @@ export async function finalise(u: PlanUser, id: number): Promise<void> {
   if (p.status !== 'draft') throw new PlanError(409, 'final')
   const f = await formVersion(p.form_version)
   const c = openContent(p.sealed)
-  const missing = missingRequired(f!.form, c.answers)
+  // v1.24.0: the plan as it will be printed. Removed sections are left out for good (anything typed in them too),
+  // and added sections taken out again are dropped; the sections themselves stay with the plan for its next version.
+  const layout = settleLayout(f!.form, c.layout && cleanLayout(f!.form, c.layout))
+  const answers = effectiveAnswers(f!.form, layout, c.answers)
+  const missing = missingRequired(effectiveForm(f!.form, layout), answers)
   if (missing.length) throw new PlanError(400, 'required', `Please fill in: ${missing.join(', ')}.`)
+  if (layout?.added.some((a) => !a.heading)) throw new PlanError(400, 'heading', 'Please give each added section a heading.')
   // v1.19.0: the same wording checks as the build, on everything typed or added (fixed form wording was approved)
-  const problems = phraseProblems(planTexts(f!.form, c.answers), planContext(f!.form, c.answers))
+  const w = planWording(f!.form, answers, layout)
+  const problems = phraseProblems(w.texts, w.context, w.chosen)
   if (problems.length) throw new PlanError(400, 'wording', phraseMessage(problems))
-  const r = await d.query(`UPDATE ape_plans SET status = 'final', finalised_at = now(), finalised_by = $2, updated_at = now(), updated_by = $2 WHERE id = $1 AND status = 'draft' RETURNING id`, [id, u.email])
+  const sealed = sealContent({ identity: c.identity, answers, ...(layout ? { layout } : {}) })
+  const r = await d.query(`UPDATE ape_plans SET status = 'final', sealed = $3, finalised_at = now(), finalised_by = $2, updated_at = now(), updated_by = $2 WHERE id = $1 AND status = 'draft' RETURNING id`, [id, u.email, sealed])
   if (!r[0]) throw new PlanError(409, 'final')
   await logPlan({ by: u.email, action: 'finalised', planNo: p.plan_no, version: p.version, ref: p.booking_ref })
 }
@@ -548,7 +614,7 @@ export async function deletePlan(u: PlanUser, planNo: number): Promise<void> {
 // ---------------------------------------------------------------- v1.19.0: templates and the paragraph library
 
 export type TemplateSummary = { id: number; name: string; formVersion: number; createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; retiredAt: string | null }
-export type TemplateFull = TemplateSummary & { form: FormDef; answers: Answers }
+export type TemplateFull = TemplateSummary & { form: FormDef; answers: Answers; layout: Layout | null }
 export type Block = { id: number; name: string; body: string; sort: number; updatedAt: string; updatedBy: string; retiredAt: string | null }
 
 const tplRow = (x: Record<string, any>): TemplateSummary => ({
@@ -568,19 +634,28 @@ export async function getTemplate(id: number): Promise<TemplateFull> {
   if (!r[0]) throw new PlanError(404, 'not_found')
   const form = await currentForm(d)
   const c = openContent(r[0].sealed)
-  return { ...tplRow(r[0]), form: form.form, answers: reuseAnswers(form.form, c.answers, 'template') }
+  return { ...tplRow(r[0]), form: form.form, answers: reuseAnswers(form.form, c.answers, 'template'), layout: reuseLayout(form.form, c.layout, 'template') || null }
 }
 /** Create or change a template (name and wording). Checked for wording first, as a plan is before it is finalised. */
-export async function saveTemplate(u: PlanUser, raw: { id?: number; name?: unknown; answers?: unknown }, o: { quiet?: boolean } = {}): Promise<TemplateSummary> {
+export async function saveTemplate(u: PlanUser, raw: { id?: number; name?: unknown; answers?: unknown; layout?: unknown }, o: { quiet?: boolean } = {}): Promise<TemplateSummary> {
   const d = await need()
   const form = await currentForm(d)
   if (form.placeholder) throw new PlanError(409, 'placeholder', 'Templates need the practice\'s own form first.')
   const name = nameOf(raw.name)
   if (!name) throw new PlanError(400, 'name', 'Please give the template a name.')
   const answers = reuseAnswers(form.form, cleanAnswers(form.form, raw.answers), 'template')
-  const problems = phraseProblems(planTexts(form.form, answers), planContext(form.form, answers))
+  // v1.24.0: a template keeps the sections of the plan it was saved from. Changed on the Templates screen (which
+  // does not send them), they stay as they were.
+  let layout: Layout | undefined
+  if (raw.layout !== undefined) layout = settleLayout(form.form, cleanLayout(form.form, raw.layout))
+  else if (raw.id) {
+    const cur = await d.query(`SELECT sealed FROM ape_plan_templates WHERE id = $1`, [raw.id])
+    if (cur[0]) layout = reuseLayout(form.form, openContent(cur[0].sealed).layout, 'template')
+  }
+  const w = planWording(form.form, answers, layout)
+  const problems = phraseProblems(w.texts, w.context, w.chosen)
   if (problems.length) throw new PlanError(400, 'wording', phraseMessage(problems))
-  const sealed = sealContent({ identity: { name: '', firstName: '', dob: null, ref: '', appointmentAt: null }, answers })
+  const sealed = sealContent({ identity: { name: '', firstName: '', dob: null, ref: '', appointmentAt: null }, answers, ...(layout ? { layout } : {}) })
   const r = raw.id
     ? await d.query(`UPDATE ape_plan_templates SET name = $2, sealed = $3, form_version = $4, updated_at = now(), updated_by = $5 WHERE id = $1 RETURNING *`, [raw.id, name, sealed, form.version, u.email])
     : await d.query(`INSERT INTO ape_plan_templates (name, sealed, form_version, created_by, updated_by) VALUES ($1, $2, $3, $4, $4) RETURNING *`, [name, sealed, form.version, u.email])
@@ -593,7 +668,10 @@ export async function templateFromPlan(u: PlanUser, planId: number, name: unknow
   const d = await need()
   const p = await row(d, planId)
   const c = openContent(p.sealed)
-  const t = await saveTemplate(u, { name, answers: c.answers }, { quiet: true })
+  // v1.24.0: with this plan's sections (what is typed in a removed section is not part of the template)
+  const f = await formVersion(p.form_version)
+  const layout = c.layout ? cleanLayout(f!.form, c.layout) : undefined
+  const t = await saveTemplate(u, { name, answers: effectiveAnswers(f!.form, layout, c.answers), layout: layout ?? null }, { quiet: true })
   await logPlan({ by: u.email, action: 'template saved', planNo: p.plan_no, version: p.version, ref: p.booking_ref, note: `"${t.name}" saved from this plan` })
   return t
 }
@@ -709,12 +787,17 @@ export async function dobFailed(l: Extract<LinkLookup, { state: 'ok' }>): Promis
 
 // ---------------------------------------------------------------- reading content for the PDF
 
+/**
+ * What the PDF prints (Print, Download, the draft preview, the patient's link and the email attachment). v1.24.0: the
+ * plan's own sections in its own order: removed sections are left out (with anything typed in them), added ones are in.
+ */
 export async function contentFor(planId: number): Promise<{ plan: Record<string, any>; form: FormDef; identity: Identity; answers: Answers }> {
   const d = await need()
   const p = await row(d, planId)
   const f = await formVersion(p.form_version)
   const c = openContent(p.sealed)
-  return { plan: p, form: f!.form, identity: c.identity, answers: c.answers }
+  const layout = c.layout ? cleanLayout(f!.form, c.layout) : undefined
+  return { plan: p, form: effectiveForm(f!.form, layout), identity: c.identity, answers: effectiveAnswers(f!.form, layout, c.answers) }
 }
 export async function recordSend(e: { planId: number; by: string; to: string; method: SendMode; version: number; ok: boolean; id: string; error: string }): Promise<void> {
   const d = await need()
