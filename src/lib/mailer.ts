@@ -18,6 +18,8 @@ export type Kind =
   | 'plan'
   // v1.21.0: the private questionnaire link, asked for on /questionnaire/
   | 'questionnaire-link'
+  // v1.25.0: an email to one patient, written in the dashboard (Send an email)
+  | 'patient-email'
 
 export const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'invite', label: 'Login invite' },
@@ -34,6 +36,7 @@ export const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'access', label: 'Questionnaire access given' },
   { kind: 'plan', label: 'Treatment plan (patient)' },
   { kind: 'questionnaire-link', label: 'Questionnaire link, asked for on the website (patient)' },
+  { kind: 'patient-email', label: 'Email to a patient, written in the dashboard' },
 ]
 export const kindLabel = (k: string) => KINDS.find((x) => x.kind === k)?.label ?? k
 

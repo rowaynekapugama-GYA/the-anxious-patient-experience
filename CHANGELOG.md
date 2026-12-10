@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.25.0 (10 Dec 2026): send an email to a patient from the dashboard
+
+Update to the existing repo, on top of 1.24.0 (GitHub main `c64d6aa`, tree `320dc325`). Lorna, via Rowayne, 10 Dec 2026.
+
+- **Send an email:** a new menu item and a **Send an email** button on each booking. Lorna writes to one patient
+  between the APE header and footer, which are already in place and can't be changed here.
+  - Subject, a message with paragraphs, bold, italics, lists and links, and merge fields ({first_name},
+    {appointment_date}, {dentist}, {practice_phone}).
+  - Saved messages, starting with two empty starters ("Post-treatment check-in", "Practice update").
+  - Preview (desktop and phone), Send a test to myself ("TEST:"), and Send with a confirm step.
+  - Drafts save as she types. A failed send keeps the draft.
+  - **Insert treatment plan link** makes a new secure link when the email is sent. The PDF is never attached.
+- **Checks before sending:** the same AHPRA wording checks as plans, and sedation needs the risks line. A note on
+  screen says to keep detailed treatment information out of email.
+- **Records:**
+  - each email is kept against the patient, encrypted (the plan key), for as long as their plans;
+  - the audit log records "patient email sent", "failed", "draft saved" and "saved message created, edited or
+    deleted" (who, when, booking reference), never the subject or body.
+- **Group sending is not built:** no consent to updates is recorded on bookings (see
+  `docs/HOW-TO-SEND-A-PATIENT-EMAIL.md`).
+- **Database:** two new tables, `ape_pm_messages` and `ape_pm_emails`, created with IF NOT EXISTS. v1.24.0 ignores
+  them. There are no new environment variables.
+- **Checks:** new `npm run test:patient-email` (52).
+
 ## 1.24.0 (7 Dec 2026): add or remove sections in one patient's plan; Lorna's wording approved
 
 Update to the existing repo, on top of 1.23.0 (GitHub main `2baaa56`, tree `6ed0a5db`). From Lorna's email of

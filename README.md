@@ -322,6 +322,24 @@ switch.
   - **Rollback:** v1.23.0 reads only the identity and the answers, so it opens every plan, shows the whole form and
     ignores the added sections. A draft it saves keeps the layout. See the v1.24.0 report.
 
+## Send an email to a patient (v1.25.0)
+
+Dashboard > Send an email (or the Send an email button on a booking).
+
+- One patient per email, between the fixed APE header and footer (`shell()` in `src/email/layout.ts`, the same as
+  the welcome pack). The body is TipTap, cleaned on the server to paragraphs, bold, italics, lists and links.
+- Merge fields, saved messages, Preview, Send a test, drafts, and Insert treatment plan link (a new secure link when
+  sent).
+- The AHPRA wording checks and the sedation risks rule apply. It sends through `deliver('patient-email')`
+  (SMTP2GO, `BOOKING_FROM`), with Reply-To set to the APE inbox.
+- Copies are encrypted with `TREATMENT_PLAN_ENCRYPTION_KEY` and kept until the plan retention date. The audit log
+  (`ape_plan_log`) never holds a subject or body.
+- Code: `src/patient-email/store.ts`, `src/app/api/dashboard/patient-email/route.ts`,
+  `src/dashboard/editors/PatientEmail.tsx`. Tables `ape_pm_messages` and `ape_pm_emails` are created with IF NOT
+  EXISTS. `npm run test:patient-email`.
+- No group sending: bookings record no consent to updates. `docs/HOW-TO-SEND-A-PATIENT-EMAIL.md` explains what
+  would be needed.
+
 ## Formatted team, GYA and login emails (v1.17.0)
 
 Every email the team, GYA or a dashboard login receives now uses the same branded layout as the patient emails, laid

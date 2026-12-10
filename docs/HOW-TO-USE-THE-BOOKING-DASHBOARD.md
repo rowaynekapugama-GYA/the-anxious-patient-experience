@@ -71,3 +71,7 @@ The **Opening special** page shows how many of the six $250 places have been use
 booked or the special dates have passed.
 
 Need help? Contact GYA on 1300 889 840.
+
+## Sending an email to a patient (v1.25.0)
+
+Press **Send an email** on a booking, or use **Send an email** in the menu. See `docs/HOW-TO-SEND-A-PATIENT-EMAIL.md`.

@@ -1,6 +1,6 @@
 {
   "name": "the-anxious-patient-experience",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "private": true,
   "type": "module",
   "description": "The Anxious Patient Experience website (static pages built from content/) with the GYA client dashboard and booking dashboard at /admin.",
@@ -26,6 +26,7 @@
     "test:plans": "tsx scripts/test-plans.ts",
     "test:phone": "tsx scripts/test-phone.ts",
     "test:qlink": "tsx scripts/test-qlink.ts",
+    "test:patient-email": "tsx scripts/test-patient-email.ts",
     "signature:files": "tsx scripts/signature-files.ts",
     "qa:banned": "node scripts/qa-banned.mjs",
     "qa:secrets": "node scripts/qa-secrets.mjs",

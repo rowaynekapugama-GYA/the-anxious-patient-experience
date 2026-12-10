@@ -179,6 +179,9 @@ export type LogAction = 'created' | 'edited' | 'finalised' | 'new version' | 'vi
   | 'deleted' | 'denied' | 'patient opened' | 'patient date of birth wrong' | 'form saved' | 'form approved' | 'settings changed'
   | 'template saved' | 'template retired' | 'template restored' | 'paragraph saved' | 'paragraph retired' | 'paragraph restored' | 'access given to all users'
   | 'section removed from plan' | 'section put back' | 'section added to plan'
+  // v1.25.0: Send an email (src/patient-email/store.ts). Never the subject or the body, only who, when and the booking
+  | 'patient email sent' | 'patient email failed' | 'patient email draft saved' | 'patient email draft deleted'
+  | 'saved message created' | 'saved message edited' | 'saved message deleted'
 
 /** One line per action: who, when, which plan and version. Never any content. Repeated edits by one person within 10 minutes are counted on one line. */
 export async function logPlan(e: { by: string; action: LogAction; planNo?: number | null; version?: number | null; ref?: string; note?: string }): Promise<void> {

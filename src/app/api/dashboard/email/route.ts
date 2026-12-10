@@ -40,6 +40,7 @@ function who(kind: Kind, live: Live): { to: string; source: string } {
     case 'access': return { to: 'the person given questionnaire access', source: 'Users screen' }
     case 'plan': return { to: `the patient, from their booking (Reply-To: ${live.apeInbox})`, source: 'Treatment plans' }
     case 'questionnaire-link': return { to: `the patient, the email on their booking (Reply-To: ${live.apeInbox})`, source: 'the /questionnaire/ page' }
+    case 'patient-email': return { to: `one patient, the email on their booking (Reply-To: ${live.apeInbox})`, source: 'Send an email' }
   }
 }
 

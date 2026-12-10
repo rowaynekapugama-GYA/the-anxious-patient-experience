@@ -314,7 +314,9 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
                     <td><b>{b.when}</b><br /><span className="muted">{b.ref}</span>{b.phoneBooking ? <><br /><span className="chip blue" data-phone-booking title={b.addedBy ? `Added by ${b.addedBy}` : ''}>Added by the team (phone)</span></> : null}</td>
                     <td><button className="btn ghost small t-title" aria-expanded={open === b.ref} onClick={() => setOpen(open === b.ref ? null : b.ref)}>{b.name}</button>
                       <br /><span className="muted">DOB {dobText(b)}</span>{b.ageAtAppointment !== null ? <><br /><span className="muted">Age {b.ageAtAppointment} at appointment</span></> : null}{b.ageAtAppointment !== null && b.ageAtAppointment < 18 ? <> <span className="chip warn" title="Under 18 at the appointment">Under 18</span></> : null}{b.guardianName ? <><br /><span className="muted">Parent or guardian: {b.guardianName}</span></> : null}<div className="t-follow">{followCell(b)}</div></td>
-                    <td>{b.phone ? <><a href={`tel:${b.phone.replace(/[^\d+]/g, '')}`}>{b.phone}</a><br /></> : null}<a href={`mailto:${b.email}`}>{b.email}</a></td>
+                    <td>{b.phone ? <><a href={`tel:${b.phone.replace(/[^\d+]/g, '')}`}>{b.phone}</a><br /></> : null}<a href={`mailto:${b.email}`}>{b.email}</a>
+                      {/* v1.25.0: Send an email (the APE header and footer, her message) */}
+                      {b.email ? <><br /><a className="btn small ghost" href={`/admin/send-email/${encodeURIComponent(b.ref)}`} data-send-email={b.ref}>Send an email</a></> : null}</td>
                     <td>{money(b.price)}{b.special ? <><br /><span className="chip blue">Opening special</span></> : null}</td>
                     <td>{statusChip(b)}</td>
                     <td>{b.status === 'cancelled' && !b.depositPaid ? <span className="muted">-</span> : depositChip(b)}</td>
@@ -342,6 +344,7 @@ export function BookingsScreen({ initial }: { initial: BookingData | null }) {
                       <FollowUp b={b} now={now} onChanged={reload} />
                       {/* v1.18.0: treatment plans for this booking (shows only with the permission, once plans are on) */}
                       <BookingPlans bookingRef={b.ref} />
+                      {b.email ? <div className="follow-block"><b>Email</b><div className="actions"><a className="btn small" href={`/admin/send-email/${encodeURIComponent(b.ref)}`} data-send-email-open={b.ref}>Send an email</a></div></div> : null}
                       <p style={{ whiteSpace: 'pre-wrap', margin: '14px 0 6px' }}><b>Note from the patient:</b> {b.notes || 'None'}</p>
                       <dl className="booking-facts">
                         <div><dt>First name</dt><dd>{b.firstName || <span className="muted">not given (booked as {b.name})</span>}</dd></div>

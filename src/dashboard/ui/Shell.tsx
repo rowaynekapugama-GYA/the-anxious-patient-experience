@@ -33,6 +33,7 @@ export function Shell({ user, children, toConfirm = 0, toReview = 0, reviewHref 
     { href: '/admin/special', label: 'Opening special', icon: 'special' },
     { href: '/admin/questionnaires', label: 'Questionnaires', icon: 'enquiries', count: toReview },
     { href: '/admin/plans', label: 'Treatment plans', icon: 'pages' },
+    { href: '/admin/send-email', label: 'Send an email', icon: 'mail' },
     { href: '/admin/emails', label: 'Patient emails', icon: 'mail' },
     { href: '/admin/email-signatures', label: 'Email signatures', icon: 'mail' },
     { href: reviewHref, label: 'Review page', icon: 'eye' },
