@@ -36,7 +36,7 @@ const CARD_OLD = '<div class="appt-card reveal"><div>'
 const PRACTICE_PHOTOS: [string, string][] = [
   ['ape-scenic-hallway-1348.webp', 'A quiet timber hallway inside The Cronulla Dentists, with soft light and a living plant wall at the end'],
   ['ape-scenic-shopfront-1400.webp', 'The white shopfront of The Cronulla Dentists on Cronulla Street, where APE appointments take place'],
-  ['ape-scenic-door-1153.webp', 'The front door open onto a calm waiting area with a cushioned bench and timber floors'],
+  ['ape-scenic-door-sign-980.webp', 'The front door of The Cronulla Dentists, with the practice name on the glass'],
   ['ape-scenic-plant-wall-1400.webp', 'The living plant wall inside the practice, with green and deep pink leaves'],
   ['ape-scenic-desk-1280.webp', 'A team member working at a desk in a calm, light-filled room, seen from behind'],
 ]
@@ -55,6 +55,12 @@ const RECENTRED: Record<string, string> = {
   "/images/ape-practice-desk-400.webp 400w, /images/ape-practice-desk-800.webp 800w, /images/ape-practice-desk-1200.webp 1200w": "/images/ape-scenic-desk-400.webp 400w, /images/ape-scenic-desk-800.webp 800w, /images/ape-scenic-desk-1280.webp 1280w",
   "/images/ape-practice-entrance.jpg": "/images/ape-scenic-shopfront.jpg",
   "/images/ape-practice-entrance-400.webp 400w, /images/ape-practice-entrance-800.webp 800w, /images/ape-practice-entrance-1400.webp 1400w": "/images/ape-scenic-shopfront-400.webp 400w, /images/ape-scenic-shopfront-800.webp 800w, /images/ape-scenic-shopfront-1400.webp 1400w",
+}
+/** v1.26.2: tile 2 of "Where you'll be" as v1.26.1 left it, and the crop that shows the sign on the door (Lorna, 16 Dec 2026). */
+const DOOR_SIGN: Record<string, string> = {
+  "/images/ape-scenic-door.jpg": "/images/ape-scenic-door-sign.jpg",
+  "/images/ape-scenic-door-400.webp 400w, /images/ape-scenic-door-800.webp 800w, /images/ape-scenic-door-1153.webp 1153w": "/images/ape-scenic-door-sign-400.webp 400w, /images/ape-scenic-door-sign-800.webp 800w, /images/ape-scenic-door-sign-980.webp 980w",
+  "The front door open onto a calm waiting area with a cushioned bench and timber floors": "The front door of The Cronulla Dentists, with the practice name on the glass",
 }
 const parseOrderJson = (v: unknown): string[] => {
   if (Array.isArray(v)) return v.map(String)
@@ -721,6 +727,48 @@ export const UPDATES: Update[] = [
         } catch (err) {
           out.push(`${file} not added to the Media Library (${(err as Error).message}); the site still uses /images/${file}`)
         }
+      }
+      return out.join('; ')
+    },
+  },
+  {
+    id: 'v1.26.2-front-door-sign',
+    describe: "\"Where you'll be\" tile 2: the front door photo centred on the sign (Lorna, 16 Dec 2026), only while the tile still holds the v1.26.1 photo",
+    async apply(payload) {
+      const out: string[] = []
+      const doc = await pageDoc(payload, 'home')
+      const rows = doc?.sections ?? []
+      const i = rows.findIndex((r) => r.key === 'where-youll-be')
+      if (!doc || i < 0) return 'no "Where you\'ll be" section in the dashboard, left alone'
+      const content = rows[i].content ?? []
+      const photo = content.find((c) => c.kind === 'image' && !relId(c.image) && DOOR_SIGN[String(c.builtIn ?? '')])
+      if (!photo) out.push('tile 2 is not the v1.26.1 door photo (already changed, or changed in the dashboard), left alone')
+      else {
+        const k = Number(photo.fieldId.slice(1))
+        const next = content.map((c) => {
+          if (c.fieldId === photo.fieldId) return { ...c, builtIn: DOOR_SIGN[String(c.builtIn)] }
+          const t = String(c.text ?? '')
+          if (((c.kind === 'srcset' && c.of === photo.fieldId) || (c.kind === 'alt' && c.fieldId === `f${k + 1}`)) && DOOR_SIGN[t]) return { ...c, text: DOOR_SIGN[t] }
+          return c
+        })
+        const sections = rows.map((r, n) => ({ ...r, content: plainRows(n === i ? next : (r.content ?? [])) }))
+        await payload.update({ collection: 'pages', id: doc.id, depth: 0, overrideAccess: true, data: { sections } as never })
+        out.push('tile 2 now shows the door with its sign')
+      }
+      const core = await import('@/booking/core')
+      const d = core.db()
+      if (!d) return [...out, 'no database for the Media Library step'].join('; ')
+      await core.ensureSchema(d, core.loadConfig())
+      const first = await d.query(`INSERT INTO ape_meta (key, value) VALUES ('release:v1.26.2-front-door-sign-media', $1) ON CONFLICT DO NOTHING RETURNING key`, [new Date().toISOString()])
+      if (!first.length) return [...out, 'Media Library photo already added'].join('; ')
+      const file = 'ape-scenic-door-sign-980.webp'
+      const have = await payload.find({ collection: 'media', where: { filename: { like: 'ape-scenic-door-sign' } }, limit: 1, depth: 0, overrideAccess: true })
+      if (have.docs.length) return [...out, `${file} already in the Media Library`].join('; ')
+      try {
+        await payload.create({ collection: 'media', overrideAccess: true, depth: 0, filePath: path.join(process.cwd(), 'public', 'images', file), data: { alt: DOOR_SIGN['The front door open onto a calm waiting area with a cushioned bench and timber floors'] } as never })
+        out.push(`${file} added to the Media Library`)
+      } catch (err) {
+        out.push(`${file} not added to the Media Library (${(err as Error).message}); the site still uses /images/${file}`)
       }
       return out.join('; ')
     },

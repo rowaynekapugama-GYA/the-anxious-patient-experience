@@ -988,20 +988,20 @@
           "id": "f6",
           "label": "Photo",
           "type": "image",
-          "value": "/images/ape-scenic-door.jpg",
-          "original": "/images/ape-scenic-door.jpg"
+          "value": "/images/ape-scenic-door-sign.jpg",
+          "original": "/images/ape-scenic-door-sign.jpg"
         },
         {
           "id": "f7",
           "label": "Photo description",
           "type": "alt",
-          "value": "The front door open onto a calm waiting area with a cushioned bench and timber floors"
+          "value": "The front door of The Cronulla Dentists, with the practice name on the glass"
         },
         {
           "id": "f8",
           "label": "Photo sizes",
           "type": "srcset",
-          "value": "/images/ape-scenic-door-400.webp 400w, /images/ape-scenic-door-800.webp 800w, /images/ape-scenic-door-1153.webp 1153w",
+          "value": "/images/ape-scenic-door-sign-400.webp 400w, /images/ape-scenic-door-sign-800.webp 800w, /images/ape-scenic-door-sign-980.webp 980w",
           "of": "f6"
         },
         {

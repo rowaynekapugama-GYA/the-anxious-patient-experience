@@ -322,7 +322,7 @@ switch.
   - **Rollback:** v1.23.0 reads only the identity and the answers, so it opens every plan, shows the whole form and
     ignores the added sections. A draft it saves keeps the layout. See the v1.24.0 report.
 
-## The practice's scenic photos (v1.26.0, re-centred in v1.26.1)
+## The practice's scenic photos (v1.26.0, re-centred in v1.26.1, door sign in v1.26.2)
 
 - Home: the hallway in "You deserve to feel heard", and the "Where you'll be" section (key `where-youll-be`) before
   the FAQs with four photos. Book Now: the entrance photo inside the appointment card (`.appt-card.has-photo`).
@@ -330,6 +330,8 @@ switch.
   `ape-practice-*` files are kept, unused. Styles at the end of `public/assets/site.css` (v1.26.0 block).
 - v1.26.1 release update `v1.26.1-practice-photos-recentred` swaps the photos in an existing dashboard while they are
   still the v1.26.0 ones.
+- v1.26.2: tile 2 is `ape-scenic-door-sign-*`, centred on the sign on the door (Lorna asked to see it). Release update
+  `v1.26.2-front-door-sign` swaps it while the tile still holds the v1.26.1 door.
 - Existing dashboards get them from the release update `v1.26.0-practice-photos` in `src/sitekit/releases.ts`, only
   where the page still has GYA's layout. The Media Library copies are added once (`ape_meta` key
   `release:v1.26.0-practice-photos-media`).

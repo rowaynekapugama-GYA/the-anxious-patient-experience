@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.26.2 (16 Dec 2026): the front door photo shows the sign
+
+Update to the existing repo, on top of 1.26.1 (tree `7b3c0725`). Lorna, via Rowayne, 16 Dec 2026: centre the front
+door photo so the sign on the door shows.
+
+- **"Where you’ll be", tile 2:** a new crop of the front door (MAA_1295) with the top of the door, the glass and The
+  Cronulla Dentists sign in the middle, the frame on both sides and the handle below. Same tile shape and size, so
+  nothing else moves. Not retouched.
+- The sign is shown as it is on the door, so the tile also carries the opening hours, the dentists' names, the phone
+  number and the web address printed on the glass.
+- New description: "The front door of The Cronulla Dentists, with the practice name on the glass".
+- Files: `public/images/ape-scenic-door-sign-*` (WebP 400, 800, 980 and a JPG, no metadata). The v1.26.1 door files
+  stay, unused.
+- **Dashboard:** release update `v1.26.2-front-door-sign` swaps tile 2's photo, sizes and description only while the
+  tile still holds the v1.26.1 photo, and adds the new photo to the Media Library once.
+
 ## 1.26.1 (15 Dec 2026): the practice photos re-centred
 
 Update to the existing repo, on top of 1.26.0 (tree `213cac01`). Rowayne, 15 Dec 2026: the photos felt off centre, and
