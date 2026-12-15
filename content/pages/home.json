@@ -729,8 +729,8 @@
           "id": "f4",
           "label": "Photo",
           "type": "image",
-          "value": "/images/ape-practice-hallway.jpg",
-          "original": "/images/ape-practice-hallway.jpg"
+          "value": "/images/ape-scenic-hallway.jpg",
+          "original": "/images/ape-scenic-hallway.jpg"
         },
         {
           "id": "f5",
@@ -742,7 +742,7 @@
           "id": "f6",
           "label": "Photo sizes",
           "type": "srcset",
-          "value": "/images/ape-practice-hallway-800.webp 800w, /images/ape-practice-hallway-1400.webp 1400w, /images/ape-practice-hallway-1720.webp 1720w",
+          "value": "/images/ape-scenic-hallway-800.webp 800w, /images/ape-scenic-hallway-1348.webp 1348w",
           "of": "f4"
         }
       ]
@@ -968,28 +968,28 @@
           "id": "f3",
           "label": "Photo",
           "type": "image",
-          "value": "/images/ape-practice-street-front.jpg",
-          "original": "/images/ape-practice-street-front.jpg"
+          "value": "/images/ape-scenic-shopfront.jpg",
+          "original": "/images/ape-scenic-shopfront.jpg"
         },
         {
           "id": "f4",
           "label": "Photo description",
           "type": "alt",
-          "value": "The white shopfront and open doors of The Cronulla Dentists on Cronulla Street, where APE appointments take place"
+          "value": "The white shopfront of The Cronulla Dentists on Cronulla Street, where APE appointments take place"
         },
         {
           "id": "f5",
           "label": "Photo sizes",
           "type": "srcset",
-          "value": "/images/ape-practice-street-front-400.webp 400w, /images/ape-practice-street-front-800.webp 800w, /images/ape-practice-street-front-1260.webp 1260w",
+          "value": "/images/ape-scenic-shopfront-400.webp 400w, /images/ape-scenic-shopfront-800.webp 800w, /images/ape-scenic-shopfront-1400.webp 1400w",
           "of": "f3"
         },
         {
           "id": "f6",
           "label": "Photo",
           "type": "image",
-          "value": "/images/ape-practice-front-door.jpg",
-          "original": "/images/ape-practice-front-door.jpg"
+          "value": "/images/ape-scenic-door.jpg",
+          "original": "/images/ape-scenic-door.jpg"
         },
         {
           "id": "f7",
@@ -1001,15 +1001,15 @@
           "id": "f8",
           "label": "Photo sizes",
           "type": "srcset",
-          "value": "/images/ape-practice-front-door-400.webp 400w, /images/ape-practice-front-door-800.webp 800w, /images/ape-practice-front-door-1105.webp 1105w",
+          "value": "/images/ape-scenic-door-400.webp 400w, /images/ape-scenic-door-800.webp 800w, /images/ape-scenic-door-1153.webp 1153w",
           "of": "f6"
         },
         {
           "id": "f9",
           "label": "Photo",
           "type": "image",
-          "value": "/images/ape-practice-plant-wall.jpg",
-          "original": "/images/ape-practice-plant-wall.jpg"
+          "value": "/images/ape-scenic-plant-wall.jpg",
+          "original": "/images/ape-scenic-plant-wall.jpg"
         },
         {
           "id": "f10",
@@ -1021,15 +1021,15 @@
           "id": "f11",
           "label": "Photo sizes",
           "type": "srcset",
-          "value": "/images/ape-practice-plant-wall-400.webp 400w, /images/ape-practice-plant-wall-800.webp 800w, /images/ape-practice-plant-wall-1366.webp 1366w",
+          "value": "/images/ape-scenic-plant-wall-400.webp 400w, /images/ape-scenic-plant-wall-800.webp 800w, /images/ape-scenic-plant-wall-1400.webp 1400w",
           "of": "f9"
         },
         {
           "id": "f12",
           "label": "Photo",
           "type": "image",
-          "value": "/images/ape-practice-desk.jpg",
-          "original": "/images/ape-practice-desk.jpg"
+          "value": "/images/ape-scenic-desk.jpg",
+          "original": "/images/ape-scenic-desk.jpg"
         },
         {
           "id": "f13",
@@ -1041,7 +1041,7 @@
           "id": "f14",
           "label": "Photo sizes",
           "type": "srcset",
-          "value": "/images/ape-practice-desk-400.webp 400w, /images/ape-practice-desk-800.webp 800w, /images/ape-practice-desk-1200.webp 1200w",
+          "value": "/images/ape-scenic-desk-400.webp 400w, /images/ape-scenic-desk-800.webp 800w, /images/ape-scenic-desk-1280.webp 1280w",
           "of": "f12"
         }
       ]

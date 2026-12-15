@@ -143,8 +143,8 @@
           "id": "f12",
           "label": "Photo",
           "type": "image",
-          "value": "/images/ape-practice-entrance.jpg",
-          "original": "/images/ape-practice-entrance.jpg"
+          "value": "/images/ape-scenic-shopfront.jpg",
+          "original": "/images/ape-scenic-shopfront.jpg"
         },
         {
           "id": "f13",
@@ -156,7 +156,7 @@
           "id": "f14",
           "label": "Photo sizes",
           "type": "srcset",
-          "value": "/images/ape-practice-entrance-400.webp 400w, /images/ape-practice-entrance-800.webp 800w, /images/ape-practice-entrance-1400.webp 1400w",
+          "value": "/images/ape-scenic-shopfront-400.webp 400w, /images/ape-scenic-shopfront-800.webp 800w, /images/ape-scenic-shopfront-1400.webp 1400w",
           "of": "f12"
         }
       ]

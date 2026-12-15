@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.26.1 (15 Dec 2026): the practice photos re-centred
+
+Update to the existing repo, on top of 1.26.0 (tree `213cac01`). Rowayne, 15 Dec 2026: the photos felt off centre, and
+these are the ambience photos now on the APE Google listing.
+
+- **"Where you’ll be":** the heading and line are centred over the four photos. New crops with each subject in the
+  middle: the shopfront with its sign (in place of the street-front photo with the doors open), the front door
+  (still below the decal, so no hours or names), the second plant wall photo and the desk (no dental chair).
+- **Hallway** in "You deserve to feel heard": re-cropped so the corridor sits near the middle (no dental unit or wall
+  equipment in frame). 1348 px wide, the most the supplied photo allows without upscaling.
+- **Book Now:** the same shopfront crop beside the appointment details.
+- Files: `public/images/ape-scenic-*` (WebP sizes and a JPG fallback each, no metadata). The v1.26.0
+  `ape-practice-*` files stay in the repo, unused, so a page still pointing at one never shows a broken photo.
+- **Dashboard:** release update `v1.26.1-practice-photos-recentred` swaps each photo, its sizes and the shopfront
+  description, only while the photo is still the one v1.26.0 put there. The five new photos go into the Media Library
+  once.
+
 ## 1.26.0 (15 Dec 2026): the practice's scenic photos
 
 Update to the existing repo, on top of 1.25.0 (GitHub main `92f8b6f`, tree `84520410`). Rowayne, 15 Dec 2026, from

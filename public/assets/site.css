@@ -510,12 +510,13 @@ fieldset.dob legend{display:block;font-size:15px;font-weight:600;color:var(--nav
 .age-stop{grid-column:1/-1;background:var(--blush);border-radius:16px;padding:16px 20px;color:var(--navy)}
 .age-stop p{margin:0 0 6px}.age-stop p:last-child{margin:0}
 
-/* v1.26.0: the practice's own scenic photos (Rowayne, 15 Dec 2026: outside, the door, the plant wall, the hallway and the
+/* v1.26.0 (v1.26.1: heading centred over the photos): the practice's own scenic photos (Rowayne, 15 Dec 2026: outside, the door, the plant wall, the hallway and the
    desk; nothing clinical). The hallway sits in "You deserve to feel heard"; "Where you'll be" sits before the FAQs;
    the entrance sits beside the address on Book Now. */
 .practice-banner img{object-position:40% 50%}
-.where .section-head{max-width:62ch}
-.where .section-head .lead{max-width:58ch}
+.where .section-head{max-width:62ch;margin-left:auto;margin-right:auto;text-align:center}
+.where .section-head h2{margin-left:auto;margin-right:auto}
+.where .section-head .lead{max-width:58ch;margin-left:auto;margin-right:auto}
 .where-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
 .where-grid li{margin:0}
 .frame.where-tile{aspect-ratio:4/5;border-radius:var(--r-card)}

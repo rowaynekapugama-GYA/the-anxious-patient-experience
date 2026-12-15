@@ -32,15 +32,30 @@ const plainRows = (rows: FieldDoc[]) => rows.map((c) => ({ ...c, image: relId(c.
 const RESERVED = /<!--\s*CRONULLA CLINIC PHOTOS[\s\S]*?-->/
 /** v1.26.0: the start of the Book Now appointment card before the entrance photo. */
 const CARD_OLD = '<div class="appt-card reveal"><div>'
-/** v1.26.0: the practice photos for the Media Library (the largest size of each), with their descriptions. */
+/** v1.26.0, re-centred in v1.26.1: the practice photos for the Media Library (the largest size of each), with their descriptions. */
 const PRACTICE_PHOTOS: [string, string][] = [
-  ['ape-practice-hallway-1720.webp', 'A quiet timber hallway inside The Cronulla Dentists, with soft light and a living plant wall at the end'],
-  ['ape-practice-street-front-1260.webp', 'The white shopfront and open doors of The Cronulla Dentists on Cronulla Street, where APE appointments take place'],
-  ['ape-practice-front-door-1105.webp', 'The front door open onto a calm waiting area with a cushioned bench and timber floors'],
-  ['ape-practice-plant-wall-1366.webp', 'The living plant wall inside the practice, with green and deep pink leaves'],
-  ['ape-practice-desk-1200.webp', 'A team member working at a desk in a calm, light-filled room, seen from behind'],
-  ['ape-practice-entrance-1400.webp', 'The entrance of The Cronulla Dentists on Cronulla Street, where APE appointments take place'],
+  ['ape-scenic-hallway-1348.webp', 'A quiet timber hallway inside The Cronulla Dentists, with soft light and a living plant wall at the end'],
+  ['ape-scenic-shopfront-1400.webp', 'The white shopfront of The Cronulla Dentists on Cronulla Street, where APE appointments take place'],
+  ['ape-scenic-door-1153.webp', 'The front door open onto a calm waiting area with a cushioned bench and timber floors'],
+  ['ape-scenic-plant-wall-1400.webp', 'The living plant wall inside the practice, with green and deep pink leaves'],
+  ['ape-scenic-desk-1280.webp', 'A team member working at a desk in a calm, light-filled room, seen from behind'],
 ]
+/** v1.26.1: the v1.26.0 photo paths, sizes and one description, and what replaces each (re-centred crops, 15 Dec 2026). */
+const RECENTRED: Record<string, string> = {
+  "/images/ape-practice-hallway.jpg": "/images/ape-scenic-hallway.jpg",
+  "/images/ape-practice-hallway-800.webp 800w, /images/ape-practice-hallway-1400.webp 1400w, /images/ape-practice-hallway-1720.webp 1720w": "/images/ape-scenic-hallway-800.webp 800w, /images/ape-scenic-hallway-1348.webp 1348w",
+  "/images/ape-practice-street-front.jpg": "/images/ape-scenic-shopfront.jpg",
+  "/images/ape-practice-street-front-400.webp 400w, /images/ape-practice-street-front-800.webp 800w, /images/ape-practice-street-front-1260.webp 1260w": "/images/ape-scenic-shopfront-400.webp 400w, /images/ape-scenic-shopfront-800.webp 800w, /images/ape-scenic-shopfront-1400.webp 1400w",
+  "The white shopfront and open doors of The Cronulla Dentists on Cronulla Street, where APE appointments take place": "The white shopfront of The Cronulla Dentists on Cronulla Street, where APE appointments take place",
+  "/images/ape-practice-front-door.jpg": "/images/ape-scenic-door.jpg",
+  "/images/ape-practice-front-door-400.webp 400w, /images/ape-practice-front-door-800.webp 800w, /images/ape-practice-front-door-1105.webp 1105w": "/images/ape-scenic-door-400.webp 400w, /images/ape-scenic-door-800.webp 800w, /images/ape-scenic-door-1153.webp 1153w",
+  "/images/ape-practice-plant-wall.jpg": "/images/ape-scenic-plant-wall.jpg",
+  "/images/ape-practice-plant-wall-400.webp 400w, /images/ape-practice-plant-wall-800.webp 800w, /images/ape-practice-plant-wall-1366.webp 1366w": "/images/ape-scenic-plant-wall-400.webp 400w, /images/ape-scenic-plant-wall-800.webp 800w, /images/ape-scenic-plant-wall-1400.webp 1400w",
+  "/images/ape-practice-desk.jpg": "/images/ape-scenic-desk.jpg",
+  "/images/ape-practice-desk-400.webp 400w, /images/ape-practice-desk-800.webp 800w, /images/ape-practice-desk-1200.webp 1200w": "/images/ape-scenic-desk-400.webp 400w, /images/ape-scenic-desk-800.webp 800w, /images/ape-scenic-desk-1280.webp 1280w",
+  "/images/ape-practice-entrance.jpg": "/images/ape-scenic-shopfront.jpg",
+  "/images/ape-practice-entrance-400.webp 400w, /images/ape-practice-entrance-800.webp 800w, /images/ape-practice-entrance-1400.webp 1400w": "/images/ape-scenic-shopfront-400.webp 400w, /images/ape-scenic-shopfront-800.webp 800w, /images/ape-scenic-shopfront-1400.webp 1400w",
+}
 const parseOrderJson = (v: unknown): string[] => {
   if (Array.isArray(v)) return v.map(String)
   try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.map(String) : [] } catch { return [] }
@@ -642,7 +657,7 @@ export const UPDATES: Update[] = [
         }
       }
 
-      // 4. the six photos in the Media Library, once (the practice may later rename or delete them)
+      // 4. the photos in the Media Library, once (the practice may later rename or delete them)
       const core = await import('@/booking/core')
       const d = core.db()
       if (!d) return [...out, 'no database for the Media Library step'].join('; ')
@@ -651,6 +666,54 @@ export const UPDATES: Update[] = [
       if (!first.length) return [...out, 'Media Library photos already added'].join('; ')
       for (const [file, alt] of PRACTICE_PHOTOS) {
         const have = await payload.find({ collection: 'media', where: { filename: { equals: file } }, limit: 1, depth: 0, overrideAccess: true })
+        if (have.docs.length) { out.push(`${file} already in the Media Library`); continue }
+        try {
+          await payload.create({ collection: 'media', overrideAccess: true, depth: 0, filePath: path.join(process.cwd(), 'public', 'images', file), data: { alt } as never })
+          out.push(`${file} added to the Media Library`)
+        } catch (err) {
+          out.push(`${file} not added to the Media Library (${(err as Error).message}); the site still uses /images/${file}`)
+        }
+      }
+      return out.join('; ')
+    },
+  },
+  {
+    id: 'v1.26.1-practice-photos-recentred',
+    describe: "The practice photos re-centred (Rowayne, 15 Dec 2026): new crops of the hallway, shopfront, door, plant wall and desk, only where a photo is still the one v1.26.0 put there",
+    async apply(payload) {
+      const out: string[] = []
+      for (const slug of ['home', 'book-now']) {
+        const doc = await pageDoc(payload, slug)
+        if (!doc) { out.push(`${slug}: not in the dashboard`); continue }
+        let n = 0
+        const sections = (doc.sections ?? []).map((r) => {
+          const rows = r.content ?? []
+          // a photo is swapped only while it is still GYA's v1.26.0 file and not a Media Library pick; then its sizes and description follow
+          const swap = new Set(rows.filter((c) => c.kind === 'image' && !relId(c.image) && RECENTRED[String(c.builtIn ?? '')]).map((c) => c.fieldId))
+          const near = (id: string) => { const k = Number(id.slice(1)); return [`f${k - 1}`, `f${k - 2}`].some((x) => swap.has(x)) }
+          const content = rows.map((c) => {
+            if (swap.has(c.fieldId)) { n++; return { ...c, builtIn: RECENTRED[String(c.builtIn)] } }
+            const t = String(c.text ?? '')
+            if ((c.kind === 'srcset' && c.of && swap.has(c.of)) || (c.kind === 'alt' && near(c.fieldId))) {
+              if (RECENTRED[t]) { n++; return { ...c, text: RECENTRED[t] } }
+            }
+            return c
+          })
+          return { ...r, content: plainRows(content) }
+        })
+        if (!n) { out.push(`${slug}: nothing to change (already re-centred, or changed in the dashboard)`); continue }
+        await payload.update({ collection: 'pages', id: doc.id, depth: 0, overrideAccess: true, data: { sections } as never })
+        out.push(`${slug}: ${n} photo field${n === 1 ? '' : 's'} updated`)
+      }
+      const core = await import('@/booking/core')
+      const d = core.db()
+      if (!d) return [...out, 'no database for the Media Library step'].join('; ')
+      await core.ensureSchema(d, core.loadConfig())
+      const first = await d.query(`INSERT INTO ape_meta (key, value) VALUES ('release:v1.26.1-practice-photos-media', $1) ON CONFLICT DO NOTHING RETURNING key`, [new Date().toISOString()])
+      if (!first.length) return [...out, 'Media Library photos already added'].join('; ')
+      for (const [file, alt] of PRACTICE_PHOTOS) {
+        // the Media Library may have stored it under a changed size number (ape-scenic-door-1156.webp), so match on the photo's name
+        const have = await payload.find({ collection: 'media', where: { filename: { like: file.replace(/-\d+\.webp$/, '') } }, limit: 1, depth: 0, overrideAccess: true })
         if (have.docs.length) { out.push(`${file} already in the Media Library`); continue }
         try {
           await payload.create({ collection: 'media', overrideAccess: true, depth: 0, filePath: path.join(process.cwd(), 'public', 'images', file), data: { alt } as never })
