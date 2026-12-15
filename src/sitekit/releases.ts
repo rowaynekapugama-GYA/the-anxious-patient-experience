@@ -15,7 +15,7 @@ import { partToSectionDoc, pageToDoc, type FieldDoc, type SectionDoc } from '@/s
 import { DEFAULTS } from '@/site.config'
 import { gtmIdOf } from '@/lib/gtm'
 
-type Doc = { id: number | string; sections?: (SectionDoc & { id?: string })[]; meta?: Record<string, unknown> }
+type Doc = { id: number | string; sections?: (SectionDoc & { id?: string })[]; meta?: Record<string, unknown>; order?: unknown }
 
 const repoPage = (slug: string): Page =>
   JSON.parse(fs.readFileSync(path.join(process.cwd(), 'content', 'pages', `${slug}.json`), 'utf8')) as Page
@@ -27,6 +27,24 @@ async function pageDoc(payload: Payload, slug: string): Promise<Doc | null> {
 
 const relId = (v: unknown) => (v && typeof v === 'object' ? (v as { id?: unknown }).id ?? null : v ?? null)
 const plainRows = (rows: FieldDoc[]) => rows.map((c) => ({ ...c, image: relId(c.image) as never }))
+
+/** v1.26.0: the spot GYA left in "You deserve to feel heard" for genuine practice photos. */
+const RESERVED = /<!--\s*CRONULLA CLINIC PHOTOS[\s\S]*?-->/
+/** v1.26.0: the start of the Book Now appointment card before the entrance photo. */
+const CARD_OLD = '<div class="appt-card reveal"><div>'
+/** v1.26.0: the practice photos for the Media Library (the largest size of each), with their descriptions. */
+const PRACTICE_PHOTOS: [string, string][] = [
+  ['ape-practice-hallway-1720.webp', 'A quiet timber hallway inside The Cronulla Dentists, with soft light and a living plant wall at the end'],
+  ['ape-practice-street-front-1260.webp', 'The white shopfront and open doors of The Cronulla Dentists on Cronulla Street, where APE appointments take place'],
+  ['ape-practice-front-door-1105.webp', 'The front door open onto a calm waiting area with a cushioned bench and timber floors'],
+  ['ape-practice-plant-wall-1366.webp', 'The living plant wall inside the practice, with green and deep pink leaves'],
+  ['ape-practice-desk-1200.webp', 'A team member working at a desk in a calm, light-filled room, seen from behind'],
+  ['ape-practice-entrance-1400.webp', 'The entrance of The Cronulla Dentists on Cronulla Street, where APE appointments take place'],
+]
+const parseOrderJson = (v: unknown): string[] => {
+  if (Array.isArray(v)) return v.map(String)
+  try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.map(String) : [] } catch { return [] }
+}
 
 export type Update = { id: string; describe: string; apply: (payload: Payload) => Promise<string> }
 
@@ -546,6 +564,102 @@ export const UPDATES: Update[] = [
       const sections = rows.map((r, n) => (n === i ? { ...r, content: plainRows(content) } : { ...r, content: plainRows(r.content ?? []) }))
       await payload.update({ collection: 'pages', id: doc.id, depth: 0, overrideAccess: true, data: { sections } as never })
       return 'applied'
+    },
+  },
+  {
+    id: 'v1.26.0-practice-photos',
+    describe: "The practice's scenic photos: the hallway in \"You deserve to feel heard\", a new \"Where you'll be\" strip before the FAQs, and the entrance beside the Book Now details. Only where the page still has GYA's layout",
+    async apply(payload) {
+      const out: string[] = []
+      const home = await pageDoc(payload, 'home')
+      if (!home) return 'no homepage in the dashboard'
+      let rows = home.sections ?? []
+      let order = parseOrderJson(home.order)
+      let changed = false
+      const repoHome = repoPage('home')
+
+      // 1. the wide hallway photo, in the spot GYA reserved for practice photos
+      const mi = rows.findIndex((r) => r.key === 'meet-the-team')
+      const meet = rows[mi]
+      const repoMeet = repoHome.sections.find((r) => r.key === 'meet-the-team')
+      const frame = repoMeet?.template.match(/<div class="frame wide hero-banner practice-banner[\s\S]*?<\/picture><\/div>/)?.[0]
+      if (mi < 0 || !meet) out.push('no "You deserve to feel heard" section, hallway photo left out')
+      else if (meet.template.includes('{{f4}}') || (meet.content ?? []).some((c) => c.fieldId === 'f4')) out.push('hallway photo spot already used, left alone')
+      else if (!RESERVED.test(meet.template) || !frame || !repoMeet) out.push('"You deserve to feel heard" has been changed, hallway photo left out (add it by hand)')
+      else {
+        const fresh = partToSectionDoc(repoMeet).content.filter((c) => ['f4', 'f5', 'f6'].includes(c.fieldId))
+        rows = rows.map((r, n) => (n === mi ? { ...r, template: r.template.replace(RESERVED, frame), content: [...(r.content ?? []), ...fresh] } : r))
+        changed = true
+        out.push('hallway photo added')
+      }
+
+      // 2. the new "Where you'll be" section, just before the FAQs
+      const repoWhere = repoHome.sections.find((r) => r.key === 'where-youll-be')
+      if (rows.some((r) => r.key === 'where-youll-be')) out.push('"Where you\'ll be" already there, left alone')
+      else if (!repoWhere) out.push('the release has no "Where you\'ll be" section')
+      else {
+        let at = rows.findIndex((r) => r.key === 'faqs')
+        if (at < 0) at = rows.findIndex((r) => r.key === 'book')
+        if (at < 0) out.push('no FAQs or booking section to place "Where you\'ll be" before, left out (add it by hand)')
+        else {
+          rows = [...rows.slice(0, at), partToSectionDoc(repoWhere), ...rows.slice(at)]
+          // the order points at sections by position: everything from the FAQs on moves down one
+          const shifted: string[] = []
+          for (const step of order) {
+            const m = /^section:(\d+)$/.exec(step)
+            if (m && Number(m[1]) === at) shifted.push(`section:${at}`)
+            shifted.push(m && Number(m[1]) >= at ? `section:${Number(m[1]) + 1}` : step)
+          }
+          if (!shifted.includes(`section:${at}`)) shifted.push(`section:${at}`)
+          order = shifted
+          changed = true
+          out.push('"Where you\'ll be" added before the FAQs')
+        }
+      }
+      if (changed) {
+        const sections = rows.map((r) => ({ ...r, content: plainRows(r.content ?? []) }))
+        await payload.update({ collection: 'pages', id: home.id, depth: 0, overrideAccess: true, data: { sections, order: JSON.stringify(order) } as never })
+      }
+
+      // 3. the entrance photo beside the appointment details on Book Now
+      const book = await pageDoc(payload, 'book-now')
+      const bi = (book?.sections ?? []).findIndex((r) => r.key === 's2')
+      const brow = book?.sections?.[bi]
+      const repoBook = repoPage('book-now').sections.find((r) => r.key === 's2')
+      if (!book || !brow || !repoBook) out.push('no Book Now appointment card, entrance photo left out')
+      else if (brow.template.includes('{{f12}}') || (brow.content ?? []).some((c) => c.fieldId === 'f12')) out.push('Book Now photo already there, left alone')
+      else if (!brow.template.includes(CARD_OLD)) out.push('the Book Now card has been changed, entrance photo left out (add it by hand)')
+      else {
+        const photo = repoBook.template.match(/<div class="appt-photo">[\s\S]*?<\/picture><\/div><\/div>/)?.[0]
+        if (!photo) out.push('the release has no Book Now photo')
+        else {
+          const fresh = partToSectionDoc(repoBook).content.filter((c) => ['f12', 'f13', 'f14'].includes(c.fieldId))
+          const sections = (book.sections ?? []).map((r, n) => (n === bi
+            ? { ...r, template: r.template.replace(CARD_OLD, `<div class="appt-card has-photo reveal">${photo}<div>`), content: plainRows([...(r.content ?? []), ...fresh]) }
+            : { ...r, content: plainRows(r.content ?? []) }))
+          await payload.update({ collection: 'pages', id: book.id, depth: 0, overrideAccess: true, data: { sections } as never })
+          out.push('Book Now entrance photo added')
+        }
+      }
+
+      // 4. the six photos in the Media Library, once (the practice may later rename or delete them)
+      const core = await import('@/booking/core')
+      const d = core.db()
+      if (!d) return [...out, 'no database for the Media Library step'].join('; ')
+      await core.ensureSchema(d, core.loadConfig())
+      const first = await d.query(`INSERT INTO ape_meta (key, value) VALUES ('release:v1.26.0-practice-photos-media', $1) ON CONFLICT DO NOTHING RETURNING key`, [new Date().toISOString()])
+      if (!first.length) return [...out, 'Media Library photos already added'].join('; ')
+      for (const [file, alt] of PRACTICE_PHOTOS) {
+        const have = await payload.find({ collection: 'media', where: { filename: { equals: file } }, limit: 1, depth: 0, overrideAccess: true })
+        if (have.docs.length) { out.push(`${file} already in the Media Library`); continue }
+        try {
+          await payload.create({ collection: 'media', overrideAccess: true, depth: 0, filePath: path.join(process.cwd(), 'public', 'images', file), data: { alt } as never })
+          out.push(`${file} added to the Media Library`)
+        } catch (err) {
+          out.push(`${file} not added to the Media Library (${(err as Error).message}); the site still uses /images/${file}`)
+        }
+      }
+      return out.join('; ')
     },
   },
 ]

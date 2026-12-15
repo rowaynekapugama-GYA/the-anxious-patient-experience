@@ -71,7 +71,7 @@
         "style": "padding-top:clamp(56px,7vw,96px)",
         "aria-label": "Book your appointment"
       },
-      "template": "<div class=\"wrap\"><div class=\"appt-card reveal\"><div><h2>{{f1}}</h2><p class=\"details\">{{f2}}</p><p class=\"rebates\">{{f3}}</p><p class=\"special-card\" data-special-card=\"\" hidden=\"\"><span class=\"special-card-label\">Opening special</span> <span class=\"special-card-price\"><s><span class=\"sr-only\">Usually </span>$350</s> <strong>$250</strong></span> <span class=\"special-card-text\"></span></p><p class=\"deposit\">{{f4}}</p><p class=\"clinic\">{{site:clinicLine}}</p></div><a href=\"{{f5}}\" class=\"btn\">{{f6}}</a></div><p class=\"notice-24h reveal\">{{f7}}</p><div style=\"margin-top:28px\"><ol class=\"steps\" aria-label=\"How booking works\"><li data-state=\"current\" aria-current=\"step\">{{f8}}</li><li data-state=\"todo\">{{f9}}</li><li data-state=\"todo\">{{f10}}</li><li data-state=\"todo\">{{f11}}</li></ol><div class=\"booking\" id=\"booking\" tabindex=\"-1\" aria-live=\"polite\"><div><h3>Choose your appointment</h3><p>Loading available times</p><div class=\"row-actions\"><button type=\"button\" class=\"btn\" disabled=\"\">Continue</button></div></div></div></div></div>",
+      "template": "<div class=\"wrap\"><div class=\"appt-card has-photo reveal\"><div class=\"appt-photo\"><div class=\"frame where-tile\"><picture><source type=\"image/webp\" srcset=\"{{f14}}\" sizes=\"(max-width: 900px) 160px, 180px\"/><img src=\"{{f12}}\" width=\"800\" height=\"1000\" alt=\"{{f13}}\" loading=\"lazy\" decoding=\"async\" style=\"object-position:50% 30%\"/></picture></div></div><div><h2>{{f1}}</h2><p class=\"details\">{{f2}}</p><p class=\"rebates\">{{f3}}</p><p class=\"special-card\" data-special-card=\"\" hidden=\"\"><span class=\"special-card-label\">Opening special</span> <span class=\"special-card-price\"><s><span class=\"sr-only\">Usually </span>$350</s> <strong>$250</strong></span> <span class=\"special-card-text\"></span></p><p class=\"deposit\">{{f4}}</p><p class=\"clinic\">{{site:clinicLine}}</p></div><a href=\"{{f5}}\" class=\"btn\">{{f6}}</a></div><p class=\"notice-24h reveal\">{{f7}}</p><div style=\"margin-top:28px\"><ol class=\"steps\" aria-label=\"How booking works\"><li data-state=\"current\" aria-current=\"step\">{{f8}}</li><li data-state=\"todo\">{{f9}}</li><li data-state=\"todo\">{{f10}}</li><li data-state=\"todo\">{{f11}}</li></ol><div class=\"booking\" id=\"booking\" tabindex=\"-1\" aria-live=\"polite\"><div><h3>Choose your appointment</h3><p>Loading available times</p><div class=\"row-actions\"><button type=\"button\" class=\"btn\" disabled=\"\">Continue</button></div></div></div></div></div>",
       "fields": [
         {
           "id": "f1",
@@ -138,6 +138,26 @@
           "label": "List item",
           "type": "richtext",
           "value": "Booking confirmed"
+        },
+        {
+          "id": "f12",
+          "label": "Photo",
+          "type": "image",
+          "value": "/images/ape-practice-entrance.jpg",
+          "original": "/images/ape-practice-entrance.jpg"
+        },
+        {
+          "id": "f13",
+          "label": "Photo description",
+          "type": "alt",
+          "value": "The entrance of The Cronulla Dentists on Cronulla Street, where APE appointments take place"
+        },
+        {
+          "id": "f14",
+          "label": "Photo sizes",
+          "type": "srcset",
+          "value": "/images/ape-practice-entrance-400.webp 400w, /images/ape-practice-entrance-800.webp 800w, /images/ape-practice-entrance-1400.webp 1400w",
+          "of": "f12"
         }
       ]
     },

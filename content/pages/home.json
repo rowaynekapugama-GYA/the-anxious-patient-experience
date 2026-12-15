@@ -705,7 +705,7 @@
         "id": "meet-the-team",
         "aria-labelledby": "meet-heading"
       },
-      "template": "<div class=\"wrap\"><p class=\"eyebrow\">{{f1}}</p><h2 class=\"reveal d1\" id=\"meet-heading\">{{f2}}</h2><p class=\"sub reveal d2\">{{f3}}</p><!-- CRONULLA CLINIC PHOTOS: when the client supplies genuine photos of the Cronulla practice, a wide photo can go here (for example <div class=\"frame wide hero-banner\"><img src=\"/images/cronulla-clinic.webp\" ...></div>). Only genuine photos of the practice: no stock or AI images of clinics, chairs or treatment rooms. --></div>",
+      "template": "<div class=\"wrap\"><p class=\"eyebrow\">{{f1}}</p><h2 class=\"reveal d1\" id=\"meet-heading\">{{f2}}</h2><p class=\"sub reveal d2\">{{f3}}</p><div class=\"frame wide hero-banner practice-banner reveal d2\"><picture><source type=\"image/webp\" srcset=\"{{f6}}\" sizes=\"(max-width: 1240px) 100vw, 1180px\"/><img src=\"{{f4}}\" width=\"1720\" height=\"860\" alt=\"{{f5}}\" loading=\"lazy\" decoding=\"async\" style=\"object-position:40% 50%\"/></picture></div></div>",
       "fields": [
         {
           "id": "f1",
@@ -724,6 +724,26 @@
           "label": "Introduction",
           "type": "richtext",
           "value": "Your experience matters from the very beginning."
+        },
+        {
+          "id": "f4",
+          "label": "Photo",
+          "type": "image",
+          "value": "/images/ape-practice-hallway.jpg",
+          "original": "/images/ape-practice-hallway.jpg"
+        },
+        {
+          "id": "f5",
+          "label": "Photo description",
+          "type": "alt",
+          "value": "A quiet timber hallway inside The Cronulla Dentists, with soft light and a living plant wall at the end"
+        },
+        {
+          "id": "f6",
+          "label": "Photo sizes",
+          "type": "srcset",
+          "value": "/images/ape-practice-hallway-800.webp 800w, /images/ape-practice-hallway-1400.webp 1400w, /images/ape-practice-hallway-1720.webp 1720w",
+          "of": "f4"
         }
       ]
     },
@@ -917,6 +937,112 @@
           "label": "Paragraph",
           "type": "richtext",
           "value": "For Lauren, it’s the little things that make the biggest difference, and she takes pride in helping every patient feel genuinely cared for."
+        }
+      ]
+    },
+    {
+      "key": "where-youll-be",
+      "kind": "content",
+      "label": "Where you’ll be",
+      "tag": "section",
+      "attrs": {
+        "class": "section where",
+        "id": "where-youll-be",
+        "aria-labelledby": "where-heading"
+      },
+      "template": "<div class=\"wrap\"><div class=\"section-head\"><h2 id=\"where-heading\" class=\"reveal\">{{f1}}</h2><p class=\"lead reveal d1\">{{f2}}</p></div><ul class=\"where-grid\"><li class=\"reveal d0\"><div class=\"frame where-tile\"><picture><source type=\"image/webp\" srcset=\"{{f5}}\" sizes=\"(max-width: 720px) 46vw, (max-width: 1240px) 23vw, 280px\"/><img src=\"{{f3}}\" width=\"800\" height=\"1000\" alt=\"{{f4}}\" loading=\"lazy\" decoding=\"async\"/></picture></div></li><li class=\"reveal d1\"><div class=\"frame where-tile\"><picture><source type=\"image/webp\" srcset=\"{{f8}}\" sizes=\"(max-width: 720px) 46vw, (max-width: 1240px) 23vw, 280px\"/><img src=\"{{f6}}\" width=\"800\" height=\"1000\" alt=\"{{f7}}\" loading=\"lazy\" decoding=\"async\"/></picture></div></li><li class=\"reveal d2\"><div class=\"frame where-tile\"><picture><source type=\"image/webp\" srcset=\"{{f11}}\" sizes=\"(max-width: 720px) 46vw, (max-width: 1240px) 23vw, 280px\"/><img src=\"{{f9}}\" width=\"800\" height=\"1000\" alt=\"{{f10}}\" loading=\"lazy\" decoding=\"async\"/></picture></div></li><li class=\"reveal d3\"><div class=\"frame where-tile\"><picture><source type=\"image/webp\" srcset=\"{{f14}}\" sizes=\"(max-width: 720px) 46vw, (max-width: 1240px) 23vw, 280px\"/><img src=\"{{f12}}\" width=\"800\" height=\"1000\" alt=\"{{f13}}\" loading=\"lazy\" decoding=\"async\"/></picture></div></li></ul></div>",
+      "fields": [
+        {
+          "id": "f1",
+          "label": "Heading",
+          "type": "richtext",
+          "value": "Where you’ll be"
+        },
+        {
+          "id": "f2",
+          "label": "Paragraph",
+          "type": "richtext",
+          "value": "Your appointments are at The Cronulla Dentists, 13 Cronulla Street, Cronulla: a quiet space with a living plant wall and calm, private rooms."
+        },
+        {
+          "id": "f3",
+          "label": "Photo",
+          "type": "image",
+          "value": "/images/ape-practice-street-front.jpg",
+          "original": "/images/ape-practice-street-front.jpg"
+        },
+        {
+          "id": "f4",
+          "label": "Photo description",
+          "type": "alt",
+          "value": "The white shopfront and open doors of The Cronulla Dentists on Cronulla Street, where APE appointments take place"
+        },
+        {
+          "id": "f5",
+          "label": "Photo sizes",
+          "type": "srcset",
+          "value": "/images/ape-practice-street-front-400.webp 400w, /images/ape-practice-street-front-800.webp 800w, /images/ape-practice-street-front-1260.webp 1260w",
+          "of": "f3"
+        },
+        {
+          "id": "f6",
+          "label": "Photo",
+          "type": "image",
+          "value": "/images/ape-practice-front-door.jpg",
+          "original": "/images/ape-practice-front-door.jpg"
+        },
+        {
+          "id": "f7",
+          "label": "Photo description",
+          "type": "alt",
+          "value": "The front door open onto a calm waiting area with a cushioned bench and timber floors"
+        },
+        {
+          "id": "f8",
+          "label": "Photo sizes",
+          "type": "srcset",
+          "value": "/images/ape-practice-front-door-400.webp 400w, /images/ape-practice-front-door-800.webp 800w, /images/ape-practice-front-door-1105.webp 1105w",
+          "of": "f6"
+        },
+        {
+          "id": "f9",
+          "label": "Photo",
+          "type": "image",
+          "value": "/images/ape-practice-plant-wall.jpg",
+          "original": "/images/ape-practice-plant-wall.jpg"
+        },
+        {
+          "id": "f10",
+          "label": "Photo description",
+          "type": "alt",
+          "value": "The living plant wall inside the practice, with green and deep pink leaves"
+        },
+        {
+          "id": "f11",
+          "label": "Photo sizes",
+          "type": "srcset",
+          "value": "/images/ape-practice-plant-wall-400.webp 400w, /images/ape-practice-plant-wall-800.webp 800w, /images/ape-practice-plant-wall-1366.webp 1366w",
+          "of": "f9"
+        },
+        {
+          "id": "f12",
+          "label": "Photo",
+          "type": "image",
+          "value": "/images/ape-practice-desk.jpg",
+          "original": "/images/ape-practice-desk.jpg"
+        },
+        {
+          "id": "f13",
+          "label": "Photo description",
+          "type": "alt",
+          "value": "A team member working at a desk in a calm, light-filled room, seen from behind"
+        },
+        {
+          "id": "f14",
+          "label": "Photo sizes",
+          "type": "srcset",
+          "value": "/images/ape-practice-desk-400.webp 400w, /images/ape-practice-desk-800.webp 800w, /images/ape-practice-desk-1200.webp 1200w",
+          "of": "f12"
         }
       ]
     },
@@ -1192,7 +1318,8 @@
     "section:11",
     "section:12",
     "section:13",
-    "section:14"
+    "section:14",
+    "section:15"
   ],
   "tail": "<dialog class=\"special-pop\" id=\"special-pop\" aria-labelledby=\"special-pop-title\"><div class=\"special-pop-inner\" tabindex=\"-1\" autofocus=\"\"><p class=\"eyebrow\">Opening special</p><h2 id=\"special-pop-title\">A gentle welcome for our first six patients</h2><p class=\"special-pop-price\"><span class=\"was\"><span class=\"sr-only\">Usually </span>$350</span> <span class=\"now\"><span class=\"sr-only\">now </span>$250</span></p><p class=\"special-pop-body\"></p><div class=\"special-pop-actions\"><a class=\"btn\" href=\"/book-now/\">See available times</a><button type=\"button\" class=\"btn btn-ghost\" data-close=\"\">Maybe later</button></div><button type=\"button\" class=\"special-pop-x\" data-close=\"\" aria-label=\"Close\"><svg viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\"></path></svg></button></div></dialog>{{gen:faqSchema}}<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"MedicalOrganization\",\"name\":\"The Anxious Patient Experience™\",\"url\":\"{{site:origin}}\",\"logo\":\"{{site:origin}}/images/ape-logo.png\",\"description\":\"A nervous-system-aware approach to dental care.\"}</script>{{site:schema}}<script src=\"/assets/site.js?v={{site:v}}\" defer></script></body></html>"
 }

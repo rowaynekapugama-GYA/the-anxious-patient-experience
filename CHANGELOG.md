@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.26.0 (15 Dec 2026): the practice's scenic photos
+
+Update to the existing repo, on top of 1.25.0 (GitHub main `92f8b6f`, tree `84520410`). Rowayne, 15 Dec 2026, from
+the practice's photo pack: calm, scenic photos only, none of the clinical ones.
+
+- **Home, "You deserve to feel heard":** a wide photo of the timber hallway and plant wall, in the spot kept for
+  genuine practice photos since v1.4.0.
+- **Home, new "Where you'll be" section** between the team and the FAQs: a heading, one line ("Your appointments are
+  at The Cronulla Dentists, 13 Cronulla Street, Cronulla: a quiet space with a living plant wall and calm, private
+  rooms.", for Lorna to approve) and four photos: the street front, the front door, the plant wall and a team member
+  at the surgery desk. Four across on a computer, two by two on a phone.
+- **Book Now:** the entrance photo beside the appointment details.
+- **Photos:** cropped from the pack so the door's hours and dentists' names can't be read, no dental chair, unit or
+  instrument shows, and no one is named. WebP at 800 px and the largest size the source allows (no upscaling, so none
+  reaches 2400 px), with a JPG fallback and no metadata. Lorna's own photos are unchanged.
+- **Dashboard:** the build adds the photos to a dashboard that already holds the site, only where the page still has
+  GYA's layout, and keeps any wording the practice has changed. The six photos go into the Media Library once, with
+  their descriptions. Every photo and description can be changed in the page editor.
+- **Not used:** the second plant wall photo (near duplicate of the first).
+- **Checks:** `qa:parity` approves the three new pieces of markup. No database tables or environment variables change.
+
 ## 1.25.0 (10 Dec 2026): send an email to a patient from the dashboard
 
 Update to the existing repo, on top of 1.24.0 (GitHub main `c64d6aa`, tree `320dc325`). Lorna, via Rowayne, 10 Dec 2026.

@@ -509,3 +509,26 @@ fieldset.dob legend{display:block;font-size:15px;font-weight:600;color:var(--nav
 .age-note{margin:18px 0 0;font-size:15px;color:var(--ink-soft)}
 .age-stop{grid-column:1/-1;background:var(--blush);border-radius:16px;padding:16px 20px;color:var(--navy)}
 .age-stop p{margin:0 0 6px}.age-stop p:last-child{margin:0}
+
+/* v1.26.0: the practice's own scenic photos (Rowayne, 15 Dec 2026: outside, the door, the plant wall, the hallway and the
+   desk; nothing clinical). The hallway sits in "You deserve to feel heard"; "Where you'll be" sits before the FAQs;
+   the entrance sits beside the address on Book Now. */
+.practice-banner img{object-position:40% 50%}
+.where .section-head{max-width:62ch}
+.where .section-head .lead{max-width:58ch}
+.where-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
+.where-grid li{margin:0}
+.frame.where-tile{aspect-ratio:4/5;border-radius:var(--r-card)}
+.appt-card.has-photo{grid-template-columns:180px minmax(0,1fr) auto}
+.appt-photo{width:180px}
+.appt-photo .frame.where-tile{border-radius:22px;box-shadow:0 18px 36px -30px rgba(40,72,88,.45)}
+@media (max-width:900px){
+  .where-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .appt-card.has-photo{grid-template-columns:1fr}
+  .appt-photo{width:150px}
+}
+/* on phones the card keeps "Choose a time" high and the first screen light: the entrance photo shows from 601px up
+   (it is lazy, so a phone never downloads it) */
+@media (max-width:600px){
+  .appt-photo{display:none}
+}

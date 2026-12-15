@@ -322,6 +322,18 @@ switch.
   - **Rollback:** v1.23.0 reads only the identity and the answers, so it opens every plan, shows the whole form and
     ignores the added sections. A draft it saves keeps the layout. See the v1.24.0 report.
 
+## The practice's scenic photos (v1.26.0)
+
+- Home: the hallway in "You deserve to feel heard", and the "Where you'll be" section (key `where-youll-be`) before
+  the FAQs with four photos. Book Now: the entrance photo inside the appointment card (`.appt-card.has-photo`).
+- Files: `public/images/ape-practice-*` (WebP sizes plus a JPG fallback each). Styles at the end of
+  `public/assets/site.css` (v1.26.0 block).
+- Existing dashboards get them from the release update `v1.26.0-practice-photos` in `src/sitekit/releases.ts`, only
+  where the page still has GYA's layout. The Media Library copies are added once (`ape_meta` key
+  `release:v1.26.0-practice-photos-media`).
+- Only calm, non-clinical photos of the practice. Never name the person at the desk, never show the door's decal, and
+  never use `ape-hands-comfort`.
+
 ## Send an email to a patient (v1.25.0)
 
 Dashboard > Send an email (or the Send an email button on a booking).
